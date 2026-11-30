@@ -32,7 +32,7 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   git-ignored — releases carry the `.wgt`, git carries the source.
 - **version.json** at the repo root carries the latest version, like
   Android's: `{"versionCode":10,"versionName":"0.3.9","wgtUrl":"…/releases/download/v0.3.9/CembaHome-Tizen-0.3.9.wgt","notes":"…"}`.
-  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10, 0.3.10 is 11, 0.3.11 is 12, 0.3.12 is 13 — bump the code on every
+  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10, 0.3.10 is 11, 0.3.11 is 12, 0.3.12 is 13, 0.3.13 is 14 — bump the code on every
   release, or the app cannot tell a newer version apart.
 - **Automatic update check** (`js/app.js`, modelled on Android
   v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
@@ -76,16 +76,40 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   sha256 `03a1400b…8376`); v0.3.8 released (tag v0.3.8, .wgt 3.2 MB, sha256 `9e67e8e1…57c9a`, verified by download); v0.3.9 released (tag v0.3.9, .wgt 3.2 MB, sha256 `02d78648…be090`, verified by download); v0.3.10 released (tag v0.3.10, .wgt 3.2 MB, sha256 `85d80d02…46b8`, verified by download).
 - **Binary assets:** the GitHub push carries text files only
   (the connector that pushes to GitHub accepts UTF-8 text, not
-  binary), so `icon.png`, `img/bg-*.jpg`, `img/logos/*.png` (125
-  channel logos), `img/theme-bg/*.jpg` (26 theme photos) and
-  `img/app-logos/*.png` (10 app logos) and `img/widget-stadium.jpg` are NOT in the GitHub repo —
+  binary), so `icon.png`, `img/theme-bg/*.jpg` (4 kids theme photos) and
+  `img/app-logos/*.png` (10 app logos), `img/cal-pics/` (9 Kids calendar pictures) and `img/widget-stadium.jpg` are NOT in the GitHub repo —
   they are in the local git history and in the packaged `.wgt`.
+  (The 125 channel logos `img/logos/*.png` and the 22 removed theme photos + 6 bundled bg photos live only in git history and older `.wgt` files.)
   Anyone cloning the repo to build their own `.wgt` needs those
-  files back in place (7 bg photos + 125 logos + 26 theme photos
-  + 10 app logos). The app icon is the violet lion TV logo
+  files back in place (4 kids theme photos + 10 app logos + 9 calendar pictures). The app icon is the violet lion TV logo
   (`icon.png`, 512×512) — the Android version has the Android mark
   at the bottom instead of the Tizen mark; the two icons are built
   from the same violet lion C.
+
+## 0.3.13 — Ultra-slim build: channel logos removed, initials only (built 2026-11-30, versionCode 14)
+
+Bacem: 0.3.12 (1.34 MB) still failed on the TV with "Install failed: Not enough free space on the TV [116]" — even after a retry and a TV restart (unplug). His own read on it: the installer unpacks the package while installing, so the TV needs roughly 2–3x the file size free at that moment — a 1.3 MB file needs ~3–4 MB free. The only cut left was the channel logos. He approved the no-logos build ("Yup") on the understanding that channels would show initials.
+
+### What was removed
+
+- **Channel logos `img/logos/`: 125 files → 0** (was 884 KB on disk; the .wgt shrank by 690,666 bytes overall, -49%). All 350 `"logo": "img/logos/…"` fields were stripped from `js/data.js`; the files were deleted from the tree (`git rm`). They stay in git history (0.3.12 and older `.wgt` files) if they ever need to come back.
+- **Kept:** the 10 app logos (220 KB), the 4 kids theme photos (244 KB), the 9 Kids calendar pictures (36 KB), all code, all strings, all features. **Kids stays exactly as in 0.3.10.**
+
+### How the app handles the missing logos (graceful fallback, no broken images)
+
+- Channels already had an initials fallback: `logoInit()` shows coloured initials when a channel has no `logo` field, the radio screen shows `ch.init`, and the Top picks fallback shows `movies[i].init` — so Live TV cards, the radio screen and Top picks now show initials in coloured circles, never a broken image. No reference to a deleted logo path is left anywhere in the code — verified by grep, and the harness checks no deleted path is ever requested.
+- The `<img>` branch in `logoInit()` stays as a safety net for any channel that ever carries a logo again (its `onerror` still hides the image and shows the initials).
+
+### Size
+
+- **`.wgt` 709,495 bytes (~0.68 MB), down from 1,400,152 bytes (~1.34 MB) in 0.3.12** — saved 690,657 bytes (-49%). The installer needs ~2–3x the file size free while unpacking, so this build only needs ~1.4–2 MB free at install time instead of ~3–4 MB.
+
+Verified in the headless harness (new `/tmp/tizen0313/verify0313.js`: Family home loads, Live TV shows initials in circles with no broken images, radio screen shows initials, Kids entry + Kids themes intact, themes screen still swatches + 4 kids photos, no deleted logo path requested): **checks pass, 0 page errors**.
+
+### What still needs on-TV proof
+
+- The install itself — whether ~0.68 MB fits where 1.34 MB did not. If this still fails [116], the TV's free space is below ~1.4 MB and the only remaining levers are deleting apps from the TV's Apps screen or a Smart Hub reset (signs out of every app — last resort).
+- Everything carried from 0.3.10/0.3.12 (Kids end to end, 3 web games in the TV browser, Home-tab fix on the real remote, system apps gone from his saved row, TizenTube app ID).
 
 ## 0.3.12 — Slim build: theme photos + bundled backgrounds removed, Kids stays (built 2026-11-30, versionCode 13)
 

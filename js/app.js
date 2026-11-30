@@ -1,4 +1,4 @@
-/* Cemba Home — Tizen prototype 0.3.11 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home; 0.3.9: Plex/Stremio/Tubi tiles, TizenTube-old matching fix; 0.3.10: Kids profile (PIN, timer + bedtime, calendar, 3 web games), Home-tab fix (OK always lands on Home), brand prefix matching (TizenTube-old v2.5.0, Morph Launcher) + auto-add/migration gated on a real tile; 0.3.11: Kids stays, theme + channel logos shrunk; 0.3.12: slim build — 22 theme photos + 6 bundled bg photos removed (only the 4 kids theme photos kept), photo-less themes fall back to their gradient):
+/* Cemba Home — Tizen prototype 0.3.13 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home; 0.3.9: Plex/Stremio/Tubi tiles, TizenTube-old matching fix; 0.3.10: Kids profile (PIN, timer + bedtime, calendar, 3 web games), Home-tab fix (OK always lands on Home), brand prefix matching (TizenTube-old v2.5.0, Morph Launcher) + auto-add/migration gated on a real tile; 0.3.11: Kids stays, theme + channel logos shrunk; 0.3.12: slim build — 22 theme photos + 6 bundled bg photos removed (only the 4 kids theme photos kept), photo-less themes fall back to their gradient; 0.3.13: ultra-slim build — all 125 channel logos removed, channels show coloured initials only (the TV needs ~2-3x the file size free at install time, so the file had to shrink to ~0.68 MB)):
  * package CembaHM001 / id CembaHM001.CembaHome — the reverse-DNS ID was
  * invalid for .wgt; the minimal test .wgt with the same package installed
  * on the UN43NU6900. See config.xml.)
@@ -741,8 +741,8 @@
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 13; /* 0.3.11 was 12, 0.3.12 is 13 — bump on every release */
-  var APP_VERSION_NAME = "0.3.12";
+  var APP_VERSION_CODE = 14; /* 0.3.12 was 13, 0.3.13 is 14 — bump on every release */
+  var APP_VERSION_NAME = "0.3.13";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -1232,9 +1232,11 @@
     return built.row;
   }
   function logoInit(ch) {
-    /* Channel logo (Android drawables, img/logos/) when the channel has
-     * one; coloured initials otherwise. The <img> hides itself on error
-     * so a missing file falls back to the initials, never a broken card. */
+    /* 0.3.13: channel logos were removed from the package (ultra-slim
+     * build — the TV needs ~2-3x the file size free at install time),
+     * so channels always show coloured initials now. The <img> branch
+     * stays for any channel that ever carries a logo again: a missing
+     * file falls back to the initials, never a broken card. */
     var init = el("div", "card-init"); init.style.background = ch.color;
     if (ch.logo) {
       var img = document.createElement("img");
