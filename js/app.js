@@ -1,4 +1,4 @@
-/* Cemba Home — Tizen prototype 0.3.4 (0.3.3 + replicate-Android: AVPlay video, logos, full tabs, theme photos, widget settings under Settings, circles, apps add/organise):
+/* Cemba Home — Tizen prototype 0.3.5 (0.3.3 + replicate-Android: AVPlay video, logos, full tabs, theme photos, widget settings under Settings, circles, apps add/organise):
  * package CembaHM001 / id CembaHM001.CembaHome — the reverse-DNS ID was
  * invalid for .wgt; the minimal test .wgt with the same package installed
  * on the UN43NU6900. See config.xml.)
@@ -183,8 +183,8 @@
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 5; /* 0.3.3 was 4, 0.3.4 is 5 — bump on every release */
-  var APP_VERSION_NAME = "0.3.4";
+  var APP_VERSION_CODE = 6; /* 0.3.4 was 5, 0.3.5 is 6 — bump on every release */
+  var APP_VERSION_NAME = "0.3.5";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -266,7 +266,8 @@
   function themePhotoUrl() {
     /* Android setBaseWallpaper: a theme with its own picture shows that
      * picture statically while the theme is active; the wallpaper /
-     * Photos-picker photo stands aside. Every Tizen theme now has one. */
+     * Photos-picker photo stands aside. Only team/mosque/event/cartoon
+    * themes have one; colour themes are gradients like Android. */
     var th = themeByKey(themeKey());
     return (th && th.photo) ? th.photo : null;
   }

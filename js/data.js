@@ -5721,8 +5721,9 @@ var CEMBA_DATA = {
  *  then plain colour themes. Default is Gold.
  *  accent = Logic.java themeAccent() verbatim (0xFF… -> #…).
  *  bg1/bg2 = dark tinted background for this theme (colour/gradient
- *  only — no crest or photo backgrounds in this version; the Android
- *  hero pictures are bundled drawables and are not available here).
+ *  fallback when the theme has no photo). Team/mosque/event/cartoon
+ *  themes carry a photo (img/theme-bg, 1120 wide); the 15 plain colour
+ *  themes have no photo, exactly like Android's themeBg().
  *  NOTE: Android has ONE entry {"Islamic New Year", "hijri"} — there
  *  is no separate "Hijri" theme. */
 var CEMBA_THEMES = [
@@ -5752,21 +5753,21 @@ var CEMBA_THEMES = [
  { name: "Detective Conan", key: "conan", accent: "#D32F2F", bg1: "#220505", bg2: "#120A0A", photo: "img/theme-bg/bg_conan_hero.jpg" },
  { name: "SpongeBob", key: "spongebob", accent: "#FFEB3B", bg1: "#242005", bg2: "#12100A", photo: "img/theme-bg/bg_spongebob_hero.jpg" },
  { name: "PAW Patrol", key: "pawpatrol", accent: "#1E88E5", bg1: "#06182E", bg2: "#0A101C", photo: "img/theme-bg/bg_pawpatrol_hero.jpg" },
- { name: "Gold", key: "gold", accent: "#E8C874", bg1: "#141830", bg2: "#0E1226", photo: "img/theme-bg/bg_gold_1.jpg" },
- { name: "Classic", key: "classic", accent: "#FFFFFF", bg1: "#101418", bg2: "#0C0F12", photo: "img/theme-bg/bg_classic_1.jpg" },
- { name: "Ocean", key: "ocean", accent: "#4DD0E1", bg1: "#04202A", bg2: "#081418", photo: "img/theme-bg/bg_ocean_1.jpg" },
- { name: "Midnight", key: "midnight", accent: "#64B5F6", bg1: "#061226", bg2: "#0A0F1E", photo: "img/theme-bg/bg_midnight_1.jpg" },
- { name: "Crimson", key: "crimson", accent: "#EF5350", bg1: "#22060A", bg2: "#120A0C", photo: "img/theme-bg/bg_crimson_1.jpg" },
- { name: "Emerald", key: "emerald", accent: "#66BB6A", bg1: "#061A0C", bg2: "#0A120C", photo: "img/theme-bg/bg_emerald_1.jpg" },
- { name: "Sunset", key: "sunset", accent: "#FFA726", bg1: "#241004", bg2: "#120B06", photo: "img/theme-bg/bg_sunset_1.jpg" },
- { name: "Violet", key: "violet", accent: "#AB47BC", bg1: "#180826", bg2: "#0E0A1C", photo: "img/theme-bg/bg_violet_1.jpg" },
- { name: "Sport", key: "sport", accent: "#00C853", bg1: "#041A0C", bg2: "#0A120C", photo: "img/theme-bg/bg_sport_1.jpg" },
- { name: "Forest", key: "forest", accent: "#2E7D32", bg1: "#06180C", bg2: "#0A120C", photo: "img/theme-bg/bg_forest_1.jpg" },
- { name: "Royal", key: "royal", accent: "#7C4DFF", bg1: "#12082E", bg2: "#0E0A1C", photo: "img/theme-bg/bg_royal_1.jpg" },
- { name: "Coral", key: "coral", accent: "#FF6E40", bg1: "#220D06", bg2: "#120A0C", photo: "img/theme-bg/bg_coral_1.jpg" },
- { name: "Vice Sunset", key: "vicesunset", accent: "#FF4081", bg1: "#1E0A18", bg2: "#120A10", photo: "img/theme-bg/bg_vicesunset_1.jpg" },
- { name: "Sky", key: "sky", accent: "#29B6F6", bg1: "#06202E", bg2: "#08141C", photo: "img/theme-bg/bg_sky_1.jpg" },
- { name: "Rose", key: "rose", accent: "#F48FB1", bg1: "#220A16", bg2: "#120A10", photo: "img/theme-bg/bg_rose_1.jpg" }
+ { name: "Gold", key: "gold", accent: "#E8C874", bg1: "#141830", bg2: "#0E1226" },
+ { name: "Classic", key: "classic", accent: "#FFFFFF", bg1: "#101418", bg2: "#0C0F12" },
+ { name: "Ocean", key: "ocean", accent: "#4DD0E1", bg1: "#04202A", bg2: "#081418" },
+ { name: "Midnight", key: "midnight", accent: "#64B5F6", bg1: "#061226", bg2: "#0A0F1E" },
+ { name: "Crimson", key: "crimson", accent: "#EF5350", bg1: "#22060A", bg2: "#120A0C" },
+ { name: "Emerald", key: "emerald", accent: "#66BB6A", bg1: "#061A0C", bg2: "#0A120C" },
+ { name: "Sunset", key: "sunset", accent: "#FFA726", bg1: "#241004", bg2: "#120B06" },
+ { name: "Violet", key: "violet", accent: "#AB47BC", bg1: "#180826", bg2: "#0E0A1C" },
+ { name: "Sport", key: "sport", accent: "#00C853", bg1: "#041A0C", bg2: "#0A120C" },
+ { name: "Forest", key: "forest", accent: "#2E7D32", bg1: "#06180C", bg2: "#0A120C" },
+ { name: "Royal", key: "royal", accent: "#7C4DFF", bg1: "#12082E", bg2: "#0E0A1C" },
+ { name: "Coral", key: "coral", accent: "#FF6E40", bg1: "#220D06", bg2: "#120A0C" },
+ { name: "Vice Sunset", key: "vicesunset", accent: "#FF4081", bg1: "#1E0A18", bg2: "#120A10" },
+ { name: "Sky", key: "sky", accent: "#29B6F6", bg1: "#06202E", bg2: "#08141C" },
+ { name: "Rose", key: "rose", accent: "#F48FB1", bg1: "#220A16", bg2: "#120A10" }
 ];
 
 /* ---- 0.3: Android-style home — widgets + Your apps (Tizen) ----

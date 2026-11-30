@@ -31,8 +31,8 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   (`.git`, user Bacem Sellami); the `.wgt` files and `previews/` are
   git-ignored — releases carry the `.wgt`, git carries the source.
 - **version.json** at the repo root carries the latest version, like
-  Android's: `{"versionCode":5,"versionName":"0.3.4","wgtUrl":"…/releases/download/v0.3.4/CembaHome-Tizen-0.3.4.wgt","notes":"…"}`.
-  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5 — bump the code on every
+  Android's: `{"versionCode":6,"versionName":"0.3.5","wgtUrl":"…/releases/download/v0.3.5/CembaHome-Tizen-0.3.5.wgt","notes":"…"}`.
+  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6 — bump the code on every
   release, or the app cannot tell a newer version apart.
 - **Automatic update check** (`js/app.js`, modelled on Android
   v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
@@ -44,7 +44,7 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   Settings row "Check for updates" says the version is available.
   **Settings → Check for updates** runs the same check on demand:
   "Checking for updates…" at once, then "You are up to date —
-  version 0.3.4", "Update available — version X", or "Could not
+  version 0.3.5", "Update available — version X", or "Could not
   check for updates" if the fetch fails. The newest version found
   is remembered (`cemba_update_known`) so the banner survives a
   restart until a check says up to date again. A failed check says
@@ -55,18 +55,44 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   the new version; Bacem installs the new `.wgt` with Apps2Samsung,
   like now. (Android downloads and installs its APK itself; Tizen
   has no equivalent for a sideloaded web app.)
-- **Releases:** v0.3.1, v0.3.2 and v0.3.3 are all published with their
-  `.wgt` assets, verified by download (v0.3.3: tag v0.3.3, Latest).
-  0.3.4's release is published separately (the parent does it in the
+- **Releases:** v0.3.1, v0.3.2, v0.3.3 and v0.3.4 are all published with their
+  `.wgt` assets, verified by download (v0.3.4: tag v0.3.4, Latest).
+  0.3.5's release is published separately (the parent does it in the
   browser); until then `version.json` points at a URL that 404s.
 - **Binary assets:** the GitHub push carries text files only
   (the connector that pushes to GitHub accepts UTF-8 text, not
   binary), so `icon.png`, `img/bg-*.jpg`, `img/logos/*.png` (125
-  channel logos) and `img/theme-bg/*.jpg` (41 theme photos) are NOT
+  channel logos) and `img/theme-bg/*.jpg` (26 theme photos) are NOT
   in the GitHub repo — they are in the local git history and in the
   packaged `.wgt`. Anyone cloning the repo to build their own
   `.wgt` needs those files back in place (7 bg photos + 125 logos
-  + 41 theme photos).
+  + 26 theme photos). The app icon is the violet lion TV logo
+  (`icon.png`, 512×512) — the Android version has the Android mark
+  at the bottom instead of the Tizen mark; the two icons are built
+  from the same violet lion C.
+
+## 0.3.5 — new logo + smaller package (2026-11-30)
+
+Bacem: "Build with the new logos" / "the app is so big… almost 50 MB" /
+"remove the excess… any useless thing should be out".
+
+1. **New app icon.** The violet lion C (the Android app icon,
+   `logo-c-violet.png`) is now the Tizen icon too — the lion C as a
+   TV screen, frame + stand, with the small Tizen mark at the BOTTOM
+   corner (Bacem's call, approved by 👍). Hand-built from the real
+   violet logo with PIL, 512×512 `icon.png`. The Android twin has
+   the Android robot mark at the bottom instead — same logo, other
+   platform; it goes into the Android launcher separately, not here.
+2. **Much smaller package.** 0.3.4 was 10.9 MB; 0.3.5 is ~3.4 MB.
+   Channel logos downscaled to 256 px (5.5 → 1.17 MB), theme photos
+   compressed to 1120 px JPEG q60 (5.8 → 1.59 MB). The 15 plain-colour
+   themes (Gold, Classic, Ocean, …) lost their photos and are
+   gradient-only again, like Android's colours were before v3.56
+   gave them rolling pictures — Bacem approved the build as-is.
+   Originals backed up at `/tmp/tizen034-shrink-backup/`.
+3. **Version bump:** config 0.3.5, `APP_VERSION_CODE` 6,
+   `version.json` versionCode 6 / versionName 0.3.5, About line
+   0.3.5 in all 3 languages. Package ID unchanged (CembaHM001).
 
 ## 0.3.4 — replicate Android (2026-11-30)
 
