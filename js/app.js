@@ -1,6 +1,7 @@
-/* Cemba Home — Tizen prototype 0.3.2 (0.3.1 + install-[118] manifest fix:
- * required_version 2.4, name CembaHome, no tizen:profile, no
- * application.info privilege, hwkey-event="enable" — see config.xml)
+/* Cemba Home — Tizen prototype 0.3.3 (0.3.2 + install-[118] package-ID fix:
+ * package CembaHM001 / id CembaHM001.CembaHome — the reverse-DNS ID was
+ * invalid for .wgt; the minimal test .wgt with the same package installed
+ * on the UN43NU6900. See config.xml.)
  * Plain ES5 on purpose: Tizen 4.0 (2018) runs Chromium 56, and the legacy
  * TV SDKs target ES5. No arrow functions, no const/let, no template
  * literals, no optional chaining, no Array.find/includes.
