@@ -1,44 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Cemba Home — Tizen 0.3.2 (2026-11-30)
-     0.3.2 = 0.3.1 + install-[118] manifest fix. Bacem's UN43NU6900
-     (Tizen 4.0) refused 0.3.1 at step 4: "[118, -19] could not read
-     the package's manifest. The app asks for Tizen 4.0 or newer, and
-     this TV runs Tizen 4.0." Fixes, per Moonlight Tizen (same [118],
-     fixed by lowering required_version to 2.3) and FreeMyTV's
-     install-118 doc (verified on Samsung Tizen sets): required_version
-     4.0 → 2.4, <name> with no space, no <tizen:profile>, no
-     application.info privilege, hwkey-event="enable".
-     Target: Samsung UN43NU6900, Tizen 4.0 (2018). App resolution 1920x1080.
-     This is a web app: HTML/CSS/JS only. It is NOT a launcher — Samsung
-     does not let any app replace Smart Hub; it opens as an app.
-     Install via Apps2Samsung, which signs this unsigned .wgt with a
-     Samsung Partner certificate for this TV's DUID. -->
 <widget xmlns="http://www.w3.org/ns/widgets"
         xmlns:tizen="http://tizen.org/ns/widgets"
-        id="com.bacem.cembahome" version="0.3.2" viewmodes="fullscreen">
-  <tizen:application id="com.bacem.cembahome" package="com.bacem.cembahome" required_version="2.4"/>
+        id="http://cemba.home/CembaHome" version="0.3.3" viewmodes="fullscreen">
+  <tizen:application id="CembaHM001.CembaHome" package="CembaHM001" required_version="2.4"/>
   <content src="index.html"/>
   <name>CembaHome</name>
+  <description>Cemba Home for Samsung Tizen TV.</description>
   <icon src="icon.png"/>
-  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" hwkey-event="enable"/>
-  <!-- Network: streams come from many hosts (broadcasters, Tubi, providers),
-       so the prototype allows all origins. Tighten to a list before release. -->
-  <access origin="*"/>
-  <!-- Public privileges only — nothing here needs a Partner certificate:
-       internet (streams + Tubi + provider APIs + Open-Meteo weather),
-       tv.inputdevice (remote media keys),
-       tv.window + systeminfo (Games: direct HDMI switch, see js/app.js),
-       application.launch (open Samsung's TV viewer after the HDMI switch,
-       TizenTube for YouTube links once its app id is confirmed, and
-       the Your-apps row).
-       application.info was REMOVED in 0.3.2: the TV rejected the 0.3.1
-       package with install error [118, -19] ("could not read the
-       manifest"), and FreeMyTV's install-118 doc lists this privilege
-       as rejected on Samsung Tizen sets (application.launch is
-       accepted). Consequence: tizen.application.getAppsInfo() now fails
-       at runtime, so the Your-apps row uses the curated fallback list
-       (js/data.js CEMBA_TIZEN_APPS) and launch still goes through
-       application.launch — see js/app.js loadTvApps. -->
+  <tizen:profile name="tv"/>
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+  <access origin="*" subdomains="true"/>
   <tizen:privilege name="http://tizen.org/privilege/internet"/>
   <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
   <tizen:privilege name="http://tizen.org/privilege/tv.window"/>

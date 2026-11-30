@@ -181,8 +181,8 @@
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 3; /* 0.3.1 was 2, 0.3.2 is 3 — bump on every release */
-  var APP_VERSION_NAME = "0.3.2";
+  var APP_VERSION_CODE = 4; /* 0.3.2 was 3, 0.3.3 is 4 — bump on every release */
+  var APP_VERSION_NAME = "0.3.3";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -1288,7 +1288,7 @@
         for (i = 0; i < list.length; i++) {
           a = list[i];
           if (!a || !a.id || !a.name) continue;
-          if (a.id === "com.bacem.cembahome") continue;
+          if (a.id === "CembaHM001.CembaHome") continue;
           if (/tv-viewer/i.test(a.id) || /Service$|Daemon$/i.test(a.name)) continue;
           apps.push({ name: a.name, id: a.id, alt: null, init: a.name.substring(0, 2).toUpperCase(), color: palette[apps.length % palette.length], verified: true, runtime: true });
         }
