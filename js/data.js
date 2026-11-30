@@ -5845,7 +5845,8 @@ var CEMBA_TIZEN_APPS = [
  { name: "Spotify", id: "3201606009684", alt: null, init: "Sp", color: "#1DB954", verified: false, logo: "img/app-logos/spotify.png" },
  { name: "TizenTube", id: null, alt: null, init: "TT", color: "#C62828", verified: false, runtimeOnly: true, logo: "img/app-logos/tizentube.png" },
  { name: "Morph TV", id: null, alt: null, init: "M", color: "#6A1B9A", verified: false, runtimeOnly: true, logo: "img/app-logos/morph.png" },
- { name: "Pluto TV", id: null, alt: null, init: "Pl", color: "#111111", verified: false, runtimeOnly: true, logo: "img/app-logos/pluto.png" }
+ { name: "Pluto TV", id: null, alt: null, init: "Pl", color: "#111111", verified: false, runtimeOnly: true, logo: "img/app-logos/pluto.png" },
+ { name: "Stremio", id: null, alt: null, init: "St", color: "#685CEE", verified: false, runtimeOnly: true, logo: "img/app-logos/stremio.png" }
 ];
 
 /* Bundled Home background photos (0.3, Photos picker). Original images
@@ -5874,9 +5875,9 @@ var CEMBA_ADDABLE_APPS = [
  { name: "Samsung TV Plus", id: "3202405035480", alt: null, init: "TV+", color: "#1428A0", verified: false },
  { name: "Pluto TV", id: "3201808016802", alt: null, init: "Pl", color: "#111111", verified: false, logo: "img/app-logos/pluto.png" },
  { name: "YouTube Kids", id: "3201611010983", alt: null, init: "YK", color: "#C62828", verified: false },
- { name: "Tubi", id: "3201504001965", alt: null, init: "Tu", color: "#E53935", verified: false },
+ { name: "Tubi", id: "3201504001965", alt: null, init: "Tu", color: "#111111", verified: false, logo: "img/app-logos/tubi.png" },
  { name: "TikTok", id: "3202008021577", alt: null, init: "TT", color: "#69C9D0", verified: false },
- { name: "Plex", id: "3201512006963", alt: null, init: "Px", color: "#E5A00D", verified: false },
+ { name: "Plex", id: "3201512006963", alt: null, init: "Px", color: "#E5A00D", verified: false, logo: "img/app-logos/plex.png" },
  { name: "Twitch", id: "3202203026841", alt: null, init: "Tw", color: "#9146FF", verified: false },
  { name: "DAZN", id: "3201806016390", alt: null, init: "DZ", color: "#9A8C00", verified: false },
  { name: "Paramount+", id: "3201710014981", alt: "3202110025305", init: "P+", color: "#0064FF", verified: false },

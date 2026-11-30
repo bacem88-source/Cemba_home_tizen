@@ -31,8 +31,8 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   (`.git`, user Bacem Sellami); the `.wgt` files and `previews/` are
   git-ignored — releases carry the `.wgt`, git carries the source.
 - **version.json** at the repo root carries the latest version, like
-  Android's: `{"versionCode":9,"versionName":"0.3.8","wgtUrl":"…/releases/download/v0.3.8/CembaHome-Tizen-0.3.8.wgt","notes":"…"}`.
-  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9 — bump the code on every
+  Android's: `{"versionCode":10,"versionName":"0.3.9","wgtUrl":"…/releases/download/v0.3.9/CembaHome-Tizen-0.3.9.wgt","notes":"…"}`.
+  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10 — bump the code on every
   release, or the app cannot tell a newer version apart.
 - **Automatic update check** (`js/app.js`, modelled on Android
   v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
@@ -43,14 +43,14 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   ("Update available — version X") and the Settings row "Check for
   updates" says the version is available. **Settings → Check for
   updates** runs the same check on demand: "Checking for updates…"
-  at once, then "You are up to date — version 0.3.8", "Update
+  at once, then "You are up to date — version 0.3.9", "Update
   available — version X", or "Could not check for updates" if the
   fetch fails. The newest version found is remembered
   (`cemba_update_known`) so the banner survives a restart until a
   check says up to date again. A failed check says nothing on its
   own and never blocks the app; a version is never invented — a
   missing or malformed version.json means nothing happens.
-- **Update screen (0.3.8, in preparation — code done, not built):**
+- **Update screen (0.3.8, built):**
   tapping the Settings row (or the gold banner) when a newer version
   is known opens the Update screen — the version, what's new, the
   plain "This TV cannot install its own update" line, the
@@ -73,19 +73,26 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   for a sideloaded web app.)
 - **Releases:** v0.3.1 through v0.3.7 are all published with their
   `.wgt` assets, verified by download (v0.3.7: tag v0.3.7, Latest,
-  sha256 `03a1400b…8376`); v0.3.8 built, release publishing.
+  sha256 `03a1400b…8376`); v0.3.8 released (tag v0.3.8, .wgt 3.2 MB, sha256 `9e67e8e1…57c9a`, verified by download); v0.3.9 built, release publishing.
 - **Binary assets:** the GitHub push carries text files only
   (the connector that pushes to GitHub accepts UTF-8 text, not
   binary), so `icon.png`, `img/bg-*.jpg`, `img/logos/*.png` (125
   channel logos), `img/theme-bg/*.jpg` (26 theme photos) and
-  `img/app-logos/*.png` (7 app logos) and `img/widget-stadium.jpg` are NOT in the GitHub repo —
+  `img/app-logos/*.png` (10 app logos) and `img/widget-stadium.jpg` are NOT in the GitHub repo —
   they are in the local git history and in the packaged `.wgt`.
   Anyone cloning the repo to build their own `.wgt` needs those
   files back in place (7 bg photos + 125 logos + 26 theme photos
-  + 7 app logos). The app icon is the violet lion TV logo
+  + 10 app logos). The app icon is the violet lion TV logo
   (`icon.png`, 512×512) — the Android version has the Android mark
   at the bottom instead of the Tizen mark; the two icons are built
   from the same violet lion C.
+
+## 0.3.9 — Plex/Stremio/Tubi logos + TizenTube-old matching fix (built 2026-11-30, versionCode 10)
+
+Bacem, after testing 0.3.8 on the TV (photo): "Logos still missing for those at leaset" — TizenTube shows "TI", Plex "PL", Stremio "ST", Tubi "TU". Netflix red tile, Pluto yellow disc, Matches live scores and Top movies Tubi titles all correct in the same photo.
+
+1. **TizenTube matching fixed.** The TV reports it as "TizenTube-old-2.5.0" (with a version suffix), and the 0.3.7 matcher only stripped a trailing "old" — "tizentubeold250" matched nothing. `normAppName()` now strips trailing descriptor words ("old", "free", "movies"/"movie", "tv", "app", "plus") and version digits repeatedly from BOTH sides, so "TizenTube-old-2.5.0" → "tizentube" and "Plex - Free Movies & TV" → "plex". "YouTube Kids" still does NOT match "YouTube" ("kids" is deliberately not stripped). Verified against the real lists in node: 20/20 cases.
+2. **Three new real tiles** (`img/app-logos/`, 256px, opaque, official Simple Icons brand marks rendered on their brand backgrounds, nothing drawn): Plex (yellow wordmark on black), Stremio (white mark on brand purple #685CEE), Tubi (white wordmark on black). Wired in: Plex and Tubi got `logo:` fields in `CEMBA_ADDABLE_APPS` (they were already listed, without tiles); Stremio is a new `CEMBA_TIZEN_APPS` entry (`runtimeOnly`, like Morph TV / Pluto TV). Verified in the headless harness with the photo's exact TV list: all 10 brand apps show real tiles, 0 initials among brands, system apps still hidden, 0 page errors, 20/20 checks. Kids profile is NOT in this build — still blocked on his two unanswered questions (Kids Games decision, TizenTube app ID) and moves to a later version.
 
 ## 0.3.8 — update screen + Clock widget removed + apps chooser (built 2026-11-30, versionCode 9)
 
@@ -93,7 +100,7 @@ Bacem, after testing 0.3.7 on the TV: "Check for updates doesn't start updates i
 
 1. **Update screen (from the earlier research — self-install is NOT possible).** The only install API, `tizen.package.install()`, needs the platform-level privilege, which Tizen grants only to platform-signed apps; this app is Partner-signed, so the TV would refuse it. The Update screen is the honest answer instead: Settings → Check for updates (or the gold banner) now opens a screen with the version, what's new, the plain "This TV cannot install its own update" line, the Apps2Samsung steps, "Open the release page" (GitHub release page in the TV browser) and "Check again". Verified 35/35 in the headless harness.
 2. **Clock widget removed.** The time is already in the header corner block, so the Clock card is gone from the widgets row and from Settings → Widgets (old saved orders listing it are skipped). The widgets row is now Sun, Now Playing, Matches today, Top movies & series. The corner block still ticks every 30 s. Language keys: `widget_clock`, `widget_clock_sub`, `kitchener_time` deleted (276 → 275 per language, still equal).
-3. **Your-apps row shows ONLY the apps he chooses (the chooser).** Root cause: `loadTvApps()` auto-added EVERY app the TV reported to the row, switched on — including system/test apps (Network status, RM service, AVControl, Add_Channels, AgingApp, App). Now: only known-brand apps are auto-added; a system app is never added to the row on its own. Settings → Apps is the chooser: the apps on Home (ON/OFF + ◀/▶ to move, ✕ to remove custom ones), then a new "On this TV — add to Home" section listing every app the TV reports that is not on Home yet — this is where TizenTube shows up even under its TV name ("TizenTube Old"), with its real tile — then the common-apps and add-by-name sections as before. A saved legacy install gets migrated once: non-brand names that he never explicitly turned on are switched OFF (they stay listed in the chooser as OFF, so he can turn them back on). Toggling or adding an app in the chooser marks it explicit, so the migration never undoes his choice. Hold-OK on a row app still opens the chooser — now focused on that app's row. Hint rewritten in EN/FR/AR: "Choose which apps show on Home, move them up or down". Kids profile is NOT in this build — it is blocked on his two unanswered questions (Kids Games decision, TizenTube app ID) and moves to 0.3.9.
+3. **Your-apps row shows ONLY the apps he chooses (the chooser).** Root cause: `loadTvApps()` auto-added EVERY app the TV reported to the row, switched on — including system/test apps (Network status, RM service, AVControl, Add_Channels, AgingApp, App). Now: only known-brand apps are auto-added; a system app is never added to the row on its own. Settings → Apps is the chooser: the apps on Home (ON/OFF + ◀/▶ to move, ✕ to remove custom ones), then a new "On this TV — add to Home" section listing every app the TV reports that is not on Home yet — this is where TizenTube shows up even under its TV name ("TizenTube Old"), with its real tile — then the common-apps and add-by-name sections as before. A saved legacy install gets migrated once: non-brand names that he never explicitly turned on are switched OFF (they stay listed in the chooser as OFF, so he can turn them back on). Toggling or adding an app in the chooser marks it explicit, so the migration never undoes his choice. Hold-OK on a row app still opens the chooser — now focused on that app's row. Hint rewritten in EN/FR/AR: "Choose which apps show on Home, move them up or down". Kids profile is NOT in this build — it is blocked on his two unanswered questions (Kids Games decision, TizenTube app ID) and moves to a later version.
 
 ## 0.3.7 — real app logos + hold-OK organise + corner weather + Matches today + Top movies & series (2026-11-30)
 

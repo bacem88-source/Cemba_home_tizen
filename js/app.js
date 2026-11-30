@@ -1,4 +1,4 @@
-/* Cemba Home — Tizen prototype 0.3.8 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home):
+/* Cemba Home — Tizen prototype 0.3.9 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home; 0.3.9: Plex/Stremio/Tubi tiles, TizenTube-old matching fix):
  * package CembaHM001 / id CembaHM001.CembaHome — the reverse-DNS ID was
  * invalid for .wgt; the minimal test .wgt with the same package installed
  * on the UN43NU6900. See config.xml.)
@@ -194,8 +194,8 @@
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 9; /* 0.3.7 was 8, 0.3.8 is 9 — bump on every release */
-  var APP_VERSION_NAME = "0.3.8";
+  var APP_VERSION_CODE = 10; /* 0.3.8 was 9, 0.3.9 is 10 — bump on every release */
+  var APP_VERSION_NAME = "0.3.9";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -1825,18 +1825,32 @@
      * system apps stay out of the row. */
     return out;
   }
-  /* Brand entry for a TV-discovered app (0.3.7 fix): the TV reports
-   * apps under its own names ("TizenTube Old", "PlutoTV", ...), so the
-   * old exact-name match missed them and they fell back to initials.
-   * Matching is now: (1) app ID — exact even when the TV renames the
-   * app; (2) normalised name — lowercase, no spaces/punctuation,
-   * trailing "old" stripped; (3) one side starts with the other with
-   * only a short tail ("old"/"app"/"tv"/digits) — "YouTube Kids" must
-   * NOT match "YouTube", so "kids" is deliberately not in that list.
+  /* Brand entry for a TV-discovered app (0.3.7 fix, 0.3.9 hardened):
+   * the TV reports apps under its own names ("TizenTube Old",
+   * "Plex - Free Movies & TV", ...), so the old exact-name match
+   * missed them and they fell back to initials. Matching is now:
+   * (1) app ID — exact even when the TV renames the app;
+   * (2) normalised name — lowercase, no spaces/punctuation, then
+   * trailing descriptor words and version digits stripped from BOTH
+   * sides ("old", "free", "movies"/"movie", "tv", "app", "plus",
+   * digit runs), so "TizenTube-old-2.5.0" → "tizentube" and
+   * "Plex - Free Movies & TV" → "plex". "YouTube Kids" must NOT
+   * match "YouTube", so "kids" is deliberately not stripped.
    * Returns the curated entry (logo + brand colour) or null; custom
    * and system apps keep initials. */
   function normAppName(s) {
-    return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/old$/, "");
+    var n = String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    var words = ["old", "free", "movies", "movie", "tv", "app", "plus"], i, w, m, changed = true;
+    while (changed) {
+      changed = false;
+      m = n.match(/[0-9]+$/);
+      if (m) { n = n.substring(0, n.length - m[0].length); changed = true; continue; }
+      for (i = 0; i < words.length; i++) {
+        w = words[i];
+        if (n.length > w.length && n.substring(n.length - w.length) === w) { n = n.substring(0, n.length - w.length); changed = true; break; }
+      }
+    }
+    return n;
   }
   function brandForApp(name, id) {
     var i, e, n = normAppName(name), en, tail;
