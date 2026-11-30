@@ -32,7 +32,7 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   git-ignored — releases carry the `.wgt`, git carries the source.
 - **version.json** at the repo root carries the latest version, like
   Android's: `{"versionCode":10,"versionName":"0.3.9","wgtUrl":"…/releases/download/v0.3.9/CembaHome-Tizen-0.3.9.wgt","notes":"…"}`.
-  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10, 0.3.10 is 11, 0.3.11 is 12 — bump the code on every
+  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10, 0.3.10 is 11, 0.3.11 is 12, 0.3.12 is 13 — bump the code on every
   release, or the app cannot tell a newer version apart.
 - **Automatic update check** (`js/app.js`, modelled on Android
   v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
@@ -86,6 +86,33 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   (`icon.png`, 512×512) — the Android version has the Android mark
   at the bottom instead of the Tizen mark; the two icons are built
   from the same violet lion C.
+
+## 0.3.12 — Slim build: theme photos + bundled backgrounds removed, Kids stays (built 2026-11-30, versionCode 13)
+
+Bacem: "Still big for the tv" — 0.3.11 at 2.1 MB still did not fit his Samsung's free space. Go smaller, but keep Kids pretty.
+
+### What was removed
+
+- **Theme photos `img/theme-bg/`: 26 files → 4.** Only the 4 kids themes keep their pictures (Kids, Pokémon, SpongeBob, PAW Patrol — 244 KB total, was 924 KB). The other 22 photos (teams, mosques, events, Conan) were deleted from the tree (`git rm`). They are still in git history (0.3.11 and older `.wgt` files) if one ever needs to come back.
+- **Bundled background photos `img/bg-*.jpg`: 6 files → 0.** Sunset, night, ocean, desert, forest, city — all deleted (was 212 KB). The Photos picker is now "Choose a photo from files" (custom, best effort on the TV) + "Clear photo" only.
+- **Kept:** channel logos (already shrunk in 0.3.11, 884 KB), the 10 app logos (220 KB), the 9 Kids calendar pictures (36 KB), all code, all strings, all features. **Kids stays exactly as in 0.3.10.**
+
+### How the app handles the missing photos (graceful fallback, no broken images)
+
+- A theme with no `photo` field shows its accent swatch in the Themes picker (`renderThemes()` already did this for the 15 plain-colour themes) and the home background falls back to the theme's gradient (`themePhotoUrl()` returns null → `applyBackground()` clears the image). No reference to a deleted file is left anywhere in the code — verified by grep, and the harness checks no deleted path is ever requested.
+- The Photos picker hides the bundled grid entirely while `CEMBA_BG_PHOTOS` is empty (kept as an empty list on purpose, so `bgUrl()` / `renderPhotos()` / the `?bg=` preview preset stay working no-ops instead of throwing). A bundled background saved by an older version finds no match and falls back to the theme's colours; the picker shows "No background photo".
+- `photos_choose_sub` was reworded in all 3 languages (no more "use the photos below").
+
+### Size
+
+- `img/theme-bg/` 899,079 → ~244,000 bytes (-73%); `img/bg-*.jpg` 212,105 → 0. Expected `.wgt` ≈ 1.2 MB (was 2.1 MB).
+
+Verified in the headless harness (new `/tmp/tizen0312/verify0312.js`: Themes screen swatches vs kids photos, photo-less theme applies as gradient, Pokémon theme still shows its picture, Photos picker has no bundled grid, Kids entry + Kids themes intact, channel logos load, no deleted path requested): **checks pass, 0 page errors**.
+
+### What still needs on-TV proof
+
+- The install itself on his TV — whether ~1.2 MB fits where 2.1 MB did not. If it still fails, the remaining weight is the channel logos (884 KB) + code (428 KB) — the next step would be dropping channel logos too (initials only) or freeing space via Settings → Support → Device Care → Manage Storage.
+- Everything carried from 0.3.10/0.3.11 (Kids end to end, 3 web games in the TV browser, Home-tab fix on the real remote, system apps gone from his saved row, TizenTube app ID).
 
 ## 0.3.11 — Kids stays, theme + channel logos shrunk (built 2026-11-30, versionCode 12)
 

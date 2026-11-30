@@ -1,4 +1,4 @@
-/* Cemba Home — Tizen prototype 0.3.11 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home; 0.3.9: Plex/Stremio/Tubi tiles, TizenTube-old matching fix; 0.3.10: Kids profile (PIN, timer + bedtime, calendar, 3 web games), Home-tab fix (OK always lands on Home), brand prefix matching (TizenTube-old v2.5.0, Morph Launcher) + auto-add/migration gated on a real tile; 0.3.11: Kids stays, theme + channel logos shrunk):
+/* Cemba Home — Tizen prototype 0.3.11 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home; 0.3.9: Plex/Stremio/Tubi tiles, TizenTube-old matching fix; 0.3.10: Kids profile (PIN, timer + bedtime, calendar, 3 web games), Home-tab fix (OK always lands on Home), brand prefix matching (TizenTube-old v2.5.0, Morph Launcher) + auto-add/migration gated on a real tile; 0.3.11: Kids stays, theme + channel logos shrunk; 0.3.12: slim build — 22 theme photos + 6 bundled bg photos removed (only the 4 kids theme photos kept), photo-less themes fall back to their gradient):
  * package CembaHM001 / id CembaHM001.CembaHome — the reverse-DNS ID was
  * invalid for .wgt; the minimal test .wgt with the same package installed
  * on the UN43NU6900. See config.xml.)
@@ -741,8 +741,8 @@
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 12; /* 0.3.10 was 11, 0.3.11 is 12 — bump on every release */
-  var APP_VERSION_NAME = "0.3.11";
+  var APP_VERSION_CODE = 13; /* 0.3.11 was 12, 0.3.12 is 13 — bump on every release */
+  var APP_VERSION_NAME = "0.3.12";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -864,7 +864,11 @@
 
   /* ---------- Home background photo (Photos picker, 0.3) ----------
    * Choice is saved as JSON under localStorage key "cemba_bg":
-   *   { type: "bundled", id: "sunset" }  — one of CEMBA_BG_PHOTOS
+   *   { type: "bundled", id: "sunset" }  — LEGACY only: the bundled
+   *     photos were removed in 0.3.12 (slim build), so a saved
+   *     bundled choice from an older version finds no match in the
+   *     (now empty) CEMBA_BG_PHOTOS list and falls back to the
+   *     theme's colours instead of a broken image.
    *   { type: "custom" }                 — the photo itself is the
    *     data URL under "cemba_bg_data" (downscaled to 1280 wide,
    *     JPEG ~0.75, so it fits in localStorage).
@@ -914,10 +918,12 @@
      * browser this opens the OS picker and works. On the TV, Samsung
      * may show no picker at all for a web app (Tizen 4.0 has no
      * documented file-picker UI for web apps, and the TV's own photo
-     * viewer is a separate app) — that is untested, so the bundled
-     * photos below are the working route and this button is the
-     * best-effort one. The photo is downscaled to 1280 wide JPEG
-     * before storing, so a phone photo does not blow localStorage. */
+     * viewer is a separate app) — that is untested, so this button
+     * is best-effort only: since 0.3.12 (slim build) there are no
+     * bundled photos left to fall back on, and a theme with no photo
+     * simply shows its gradient. The photo is downscaled to 1280
+     * wide JPEG before storing, so a phone photo does not blow
+     * localStorage. */
     if (!file) return;
     if (file.type && file.type.indexOf("image/") !== 0) { toast(t("photos_read_fail")); return; }
     var reader = new FileReader();
@@ -1593,10 +1599,15 @@
     var cur = bgChoice();
     if (read("bg_mode", "theme") !== "photo" && themePhotoUrl()) $("photos-current").textContent = t("photos_theme_now");
     else $("photos-current").textContent = cur
-      ? (cur.type === "custom" ? t("photos_custom_now") : t("photos_bundled_now", { name: t("bg_" + cur.id) }))
+      ? (cur.type === "custom" ? t("photos_custom_now") : (bgUrl() ? t("photos_bundled_now", { name: t("bg_" + cur.id) }) : t("photos_none")))
       : t("photos_none");
     var grid = $("photos-grid"), i, ph, card, img;
     grid.innerHTML = "";
+    /* 0.3.12 slim build: no bundled photos left, so the grid stays
+     * hidden instead of an empty row — the picker is choose-from-files
+     * + clear only. A saved bundled choice from an older version is
+     * treated as "no photo" above (bgUrl() finds no match). */
+    grid.style.display = CEMBA_BG_PHOTOS.length ? "" : "none";
     for (i = 0; i < CEMBA_BG_PHOTOS.length; i++) {
       ph = CEMBA_BG_PHOTOS[i];
       card = el("div", "photo-card focusable");
@@ -3077,7 +3088,7 @@
     }
     buildTabBar();
     applyLang();
-    if (params.bg) { var bi; for (bi = 0; bi < CEMBA_BG_PHOTOS.length; bi++) if (CEMBA_BG_PHOTOS[bi].id === params.bg) saveBg({ type: "bundled", id: params.bg }); } /* preview preset only: ?bg=sunset etc. */
+    if (params.bg) { var bi; for (bi = 0; bi < CEMBA_BG_PHOTOS.length; bi++) if (CEMBA_BG_PHOTOS[bi].id === params.bg) saveBg({ type: "bundled", id: params.bg }); } /* preview preset only: ?bg=sunset etc. — dead since 0.3.12 (bundled photos removed); the loop over the empty list is a no-op */
     applyBackground();
     var pf = $("photo-file");
     if (pf) pf.addEventListener("change", function () { onPhotoFile(this.files && this.files[0]); this.value = ""; });

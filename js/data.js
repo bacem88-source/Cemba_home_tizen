@@ -5723,36 +5723,41 @@ var CEMBA_DATA = {
  *  then plain colour themes. Default is Gold.
  *  accent = Logic.java themeAccent() verbatim (0xFF… -> #…).
  *  bg1/bg2 = dark tinted background for this theme (colour/gradient
- *  fallback when the theme has no photo). Team/mosque/event/cartoon
- *  themes carry a photo (img/theme-bg, 1120 wide); the 15 plain colour
- *  themes have no photo, exactly like Android's themeBg().
+ *  fallback when the theme has no photo). Since 0.3.12 (slim build)
+ *  only the 4 kids themes carry a photo (img/theme-bg, 800 wide);
+ *  every other theme is gradient-only — its card in the Themes
+ *  picker shows the accent swatch instead of a picture, and the
+ *  home background falls back to the theme gradient. The other
+ *  22 theme photos were deleted from the tree to fit the TV's
+ *  storage; the files are still in git history (0.3.11 and older
+ *  .wgt files) if a photo ever needs to come back.
  *  NOTE: Android has ONE entry {"Islamic New Year", "hijri"} — there
  *  is no separate "Hijri" theme. */
 var CEMBA_THEMES = [
- { name: "Espérance", key: "esperance", accent: "#FFD200", bg1: "#3D0E0E", bg2: "#160B04", photo: "img/theme-bg/bg_esperance_hero.jpg" },
- { name: "Club Africain", key: "africain", accent: "#E30613", bg1: "#2E0508", bg2: "#160A0C", photo: "img/theme-bg/bg_africain_hero.jpg" },
- { name: "Olympique de Béja", key: "beja", accent: "#D50000", bg1: "#2B0505", bg2: "#120A0A", photo: "img/theme-bg/bg_ob_hero.jpg" },
- { name: "Arsenal", key: "arsenal", accent: "#EF0107", bg1: "#2B0605", bg2: "#140A0A", photo: "img/theme-bg/bg_arsenal_hero.jpg" },
- { name: "Paris Saint-Germain", key: "psg", accent: "#004170", bg1: "#04122B", bg2: "#0A0F1E", photo: "img/theme-bg/bg_psg_hero.jpg" },
- { name: "Real Madrid", key: "realmadrid", accent: "#FEBE10", bg1: "#26200A", bg2: "#12100A", photo: "img/theme-bg/bg_realmadrid_hero.jpg" },
- { name: "FC Barcelona", key: "barca", accent: "#A50044", bg1: "#2B0518", bg2: "#120A12", photo: "img/theme-bg/bg_barca_hero.jpg" },
- { name: "Night Mosque", key: "nightmosque", accent: "#8AB4F8", bg1: "#060D1F", bg2: "#0A0F1E", photo: "img/theme-bg/bg_nightmosque.jpg" },
- { name: "Sunset Mosque", key: "mosquesunset", accent: "#FF9E57", bg1: "#241105", bg2: "#120B06", photo: "img/theme-bg/bg_mosque_sunset.jpg" },
- { name: "Blue Night Mosque", key: "mosqueblue", accent: "#7FB3FF", bg1: "#081226", bg2: "#0A0F1E", photo: "img/theme-bg/bg_mosque_blue.jpg" },
- { name: "Desert Mosque", key: "mosquedesert", accent: "#E8B04B", bg1: "#221505", bg2: "#120C06", photo: "img/theme-bg/bg_mosque_desert.jpg" },
- { name: "Eid", key: "eid", accent: "#FFC107", bg1: "#241A04", bg2: "#12100A", photo: "img/theme-bg/bg_eid_1.jpg" },
- { name: "Ramadan", key: "ramadan", accent: "#7C4DFF", bg1: "#150A2E", bg2: "#0E0A1C", photo: "img/theme-bg/bg_ramadan_1.jpg" },
- { name: "Mouled", key: "mouled", accent: "#2E7D32", bg1: "#06180C", bg2: "#0A120C", photo: "img/theme-bg/bg_mouled_1.jpg" },
- { name: "Christmas", key: "christmas", accent: "#FFFFFF", bg1: "#08131A", bg2: "#0A0F14", photo: "img/theme-bg/bg_christmas_1.jpg" },
- { name: "Halloween", key: "halloween", accent: "#FF6D00", bg1: "#1C0D02", bg2: "#120A06", photo: "img/theme-bg/bg_halloween_1.jpg" },
- { name: "Eid al-Adha", key: "eidadha", accent: "#D84315", bg1: "#220D02", bg2: "#120A06", photo: "img/theme-bg/bg_eidadha_1.jpg" },
- { name: "Islamic New Year", key: "hijri", accent: "#283593", bg1: "#0A1030", bg2: "#0A0C1E", photo: "img/theme-bg/bg_hijri_1.jpg" },
- { name: "Ashura", key: "ashura", accent: "#37474F", bg1: "#0D1216", bg2: "#0A0E10", photo: "img/theme-bg/bg_ashura_1.jpg" },
- { name: "Hajj", key: "hajj", accent: "#6D4C41", bg1: "#170F0A", bg2: "#100C08", photo: "img/theme-bg/bg_hajj_1.jpg" },
- { name: "New Year", key: "newyear", accent: "#00ACC1", bg1: "#04222A", bg2: "#081418", photo: "img/theme-bg/bg_newyear_1.jpg" },
+ { name: "Espérance", key: "esperance", accent: "#FFD200", bg1: "#3D0E0E", bg2: "#160B04" },
+ { name: "Club Africain", key: "africain", accent: "#E30613", bg1: "#2E0508", bg2: "#160A0C" },
+ { name: "Olympique de Béja", key: "beja", accent: "#D50000", bg1: "#2B0505", bg2: "#120A0A" },
+ { name: "Arsenal", key: "arsenal", accent: "#EF0107", bg1: "#2B0605", bg2: "#140A0A" },
+ { name: "Paris Saint-Germain", key: "psg", accent: "#004170", bg1: "#04122B", bg2: "#0A0F1E" },
+ { name: "Real Madrid", key: "realmadrid", accent: "#FEBE10", bg1: "#26200A", bg2: "#12100A" },
+ { name: "FC Barcelona", key: "barca", accent: "#A50044", bg1: "#2B0518", bg2: "#120A12" },
+ { name: "Night Mosque", key: "nightmosque", accent: "#8AB4F8", bg1: "#060D1F", bg2: "#0A0F1E" },
+ { name: "Sunset Mosque", key: "mosquesunset", accent: "#FF9E57", bg1: "#241105", bg2: "#120B06" },
+ { name: "Blue Night Mosque", key: "mosqueblue", accent: "#7FB3FF", bg1: "#081226", bg2: "#0A0F1E" },
+ { name: "Desert Mosque", key: "mosquedesert", accent: "#E8B04B", bg1: "#221505", bg2: "#120C06" },
+ { name: "Eid", key: "eid", accent: "#FFC107", bg1: "#241A04", bg2: "#12100A" },
+ { name: "Ramadan", key: "ramadan", accent: "#7C4DFF", bg1: "#150A2E", bg2: "#0E0A1C" },
+ { name: "Mouled", key: "mouled", accent: "#2E7D32", bg1: "#06180C", bg2: "#0A120C" },
+ { name: "Christmas", key: "christmas", accent: "#FFFFFF", bg1: "#08131A", bg2: "#0A0F14" },
+ { name: "Halloween", key: "halloween", accent: "#FF6D00", bg1: "#1C0D02", bg2: "#120A06" },
+ { name: "Eid al-Adha", key: "eidadha", accent: "#D84315", bg1: "#220D02", bg2: "#120A06" },
+ { name: "Islamic New Year", key: "hijri", accent: "#283593", bg1: "#0A1030", bg2: "#0A0C1E" },
+ { name: "Ashura", key: "ashura", accent: "#37474F", bg1: "#0D1216", bg2: "#0A0E10" },
+ { name: "Hajj", key: "hajj", accent: "#6D4C41", bg1: "#170F0A", bg2: "#100C08" },
+ { name: "New Year", key: "newyear", accent: "#00ACC1", bg1: "#04222A", bg2: "#081418" },
  { name: "Kids", key: "kids", accent: "#EC407A", bg1: "#260512", bg2: "#140A12", photo: "img/theme-bg/bg_kids_1.jpg" },
  { name: "Pokémon", key: "pokemon", accent: "#F9A825", bg1: "#241A02", bg2: "#12100A", photo: "img/theme-bg/bg_pokemon_hero.jpg" },
- { name: "Detective Conan", key: "conan", accent: "#D32F2F", bg1: "#220505", bg2: "#120A0A", photo: "img/theme-bg/bg_conan_hero.jpg" },
+ { name: "Detective Conan", key: "conan", accent: "#D32F2F", bg1: "#220505", bg2: "#120A0A" },
  { name: "SpongeBob", key: "spongebob", accent: "#FFEB3B", bg1: "#242005", bg2: "#12100A", photo: "img/theme-bg/bg_spongebob_hero.jpg" },
  { name: "PAW Patrol", key: "pawpatrol", accent: "#1E88E5", bg1: "#06182E", bg2: "#0A101C", photo: "img/theme-bg/bg_pawpatrol_hero.jpg" },
  { name: "Gold", key: "gold", accent: "#E8C874", bg1: "#141830", bg2: "#0E1226" },
@@ -5903,17 +5908,16 @@ var CEMBA_TIZEN_APPS = [
  { name: "Stremio", id: null, alt: null, init: "St", color: "#685CEE", verified: false, runtimeOnly: true, logo: "img/app-logos/stremio.png" }
 ];
 
-/* Bundled Home background photos (0.3, Photos picker). Original images
- * drawn procedurally — no copyrighted photos. Small (40–100 KB each)
- * so they ride inside the .wgt. */
-var CEMBA_BG_PHOTOS = [
-  { id: "sunset", file: "img/bg-sunset.jpg" },
-  { id: "night", file: "img/bg-night.jpg" },
-  { id: "ocean", file: "img/bg-ocean.jpg" },
-  { id: "desert", file: "img/bg-desert.jpg" },
-  { id: "forest", file: "img/bg-forest.jpg" },
-  { id: "city", file: "img/bg-city.jpg" }
-];
+/* Bundled Home background photos (0.3, Photos picker). REMOVED in
+ * 0.3.12 (slim build): the 6 files (img/bg-*.jpg) were deleted from
+ * the tree to fit the TV's storage — the Photos picker is now
+ * "choose a photo from files" (custom, best effort on the TV) +
+ * clear only. The empty list is kept on purpose so bgUrl(),
+ * renderPhotos() and the ?bg= preview preset keep working as
+ * no-ops instead of throwing on an undefined variable; a saved
+ * bundled choice from an older version simply finds no match and
+ * falls back to the theme's colours. */
+var CEMBA_BG_PHOTOS = [];
 
 /* Addable Samsung TV apps (0.3.4, Settings → Apps → Add an app).
  * IDs from the published homebridge-samsung-tizen applications list

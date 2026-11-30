@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns="http://www.w3.org/ns/widgets"
         xmlns:tizen="http://tizen.org/ns/widgets"
-        id="http://cemba.home/CembaHome" version="0.3.11" viewmodes="fullscreen">
+        id="http://cemba.home/CembaHome" version="0.3.12" viewmodes="fullscreen">
   <tizen:application id="CembaHM001.CembaHome" package="CembaHM001" required_version="2.4"/>
   <content src="index.html"/>
   <name>CembaHome</name>

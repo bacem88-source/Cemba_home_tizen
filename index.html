@@ -21,7 +21,7 @@
 <div id="app">
   <header id="topbar">
     <div class="brand">CEMBA <span>HOME</span></div>
-    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.11</div>
+    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.12</div>
     <!-- Corner block (0.3.7, Android v1.1): weather icon + temp +
          Kitchener, divider, time + day/date — like his photo. Tap (OK)
          opens the full forecast. The big Weather card is gone. -->
@@ -159,11 +159,12 @@
   </section>
 
   <!-- PHOTOS — opened from Settings → Photos. Pick a background
-       photo for Home: bundled photos (img/bg-*.jpg, inside the .wgt)
-       or "Choose a photo from files" (<input type=file> — best
-       effort on the TV, see js/app.js onPhotoFile). The photo is
-       drawn on <body> under a dark overlay; the theme accent stays
-       on top of it. -->
+       photo for Home: "Choose a photo from files" (<input type=file>
+       — best effort on the TV, see js/app.js onPhotoFile) or clear
+       back to the theme's colours. The bundled photos (img/bg-*.jpg)
+       were removed in 0.3.12 (slim build) — the grid below is hidden
+       while CEMBA_BG_PHOTOS is empty. The photo is drawn on <body>
+       under a dark overlay; the theme accent stays on top of it. -->
   <section id="screen-photos" class="screen hidden">
     <h1 data-i18n="photos_title">Photos</h1>
     <p class="sub" data-i18n="photos_sub">Pick a background photo for Home — it sits under the theme colours, so text stays readable.</p>
