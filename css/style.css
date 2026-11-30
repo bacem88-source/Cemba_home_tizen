@@ -1,0 +1,325 @@
+/* Cemba Home — Tizen prototype 0.1
+ * 1920x1080 TV layout. Theme colours come from CSS variables
+ * (--accent / --accent-bright / --bg1 / --bg2), set by js/app.js
+ * applyTheme() from the Android theme list; Gold is the default.
+ * All text is large on purpose: this is read from a sofa. Focus is a
+ * thick accent outline + lift — never a faint change.
+ * Plain CSS, no frameworks: Tizen 4.0 is Chromium 56, so no CSS grid
+ * gap surprises — flexbox + fixed sizes throughout. */
+:root {
+  --accent: #E8C874;        /* exact theme accent (Logic.java themeAccent) */
+  --accent-bright: #E8C874; /* accent lightened when too dark to see on navy */
+  --accent-on: #141830;     /* text colour on top of the bright accent */
+  --bg1: #141830; --bg2: #0E1226; /* theme background gradient */
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; }
+body {
+  background: linear-gradient(135deg, var(--bg1), var(--bg2)); color: #fff;
+  font-family: "SamsungOne", "Segoe UI", Arial, sans-serif;
+  font-size: 28px;
+}
+#app { width: 1920px; height: 1080px; padding: 36px 56px; }
+.hidden { display: none !important; }
+
+#topbar { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px; }
+.brand { font-size: 44px; font-weight: bold; letter-spacing: 4px; }
+.brand span { color: var(--accent-bright); }
+.topmeta { font-size: 24px; color: #AFB4C8; }
+
+/* ---- Sticky top tab bar (one page, like Android Cemba Home) ----
+ * Lives outside every .screen, so it never scrolls away with Home.
+ * Selected tab is filled with the current theme accent. */
+#tabbar-wrap { margin-bottom: 16px; }
+#tabbar { display: flex; gap: 14px; margin-bottom: 14px; }
+.tab {
+  font-size: 26px; font-weight: bold; color: #D5D8E8; background: #262C4E;
+  border: 2px solid #464E82; border-radius: 30px; padding: 12px 30px;
+  cursor: pointer; white-space: nowrap;
+}
+.tab.focused { border-color: var(--accent-bright); color: #fff; }
+.tab.selected { background: var(--accent-bright); color: var(--accent-on); border-color: var(--accent-bright); }
+/* Wi-Fi + Settings sit on the RIGHT of the tab bar, after the tabs
+ * with a gap — like Android Cemba Home (Nov 13). Same pill UI as the
+ * tabs, so they fill with the theme colour when focused/active. */
+#tabbar-right { margin-left: auto; padding-left: 40px; display: flex; gap: 14px; }
+.wifi-dot {
+  display: inline-block; width: 16px; height: 16px; border-radius: 50%;
+  background: #9E9E9E; margin-right: 10px; vertical-align: 2px;
+}
+.wifi-dot.on { background: #00C853; }
+#tabbar-right .tab.selected .wifi-dot { background: #00C853; }
+#tabbar-manage { display: flex; gap: 16px; }
+
+h1 { font-size: 56px; margin-bottom: 10px; }
+h2 { font-size: 40px; }
+h3 { font-size: 32px; margin-bottom: 14px; }
+.sub { font-size: 28px; color: #AFB4C8; margin-bottom: 34px; }
+.sub-dim { font-size: 24px; color: #AFB4C8; margin-bottom: 26px; max-width: 1200px; line-height: 1.45; }
+.hint { margin-top: 40px; font-size: 24px; color: #AFB4C8; }
+.note { margin-top: 18px; font-size: 24px; color: #8A8FA8; }
+.warn { color: #FFB74D; }
+code { background: #262C4E; padding: 2px 8px; border-radius: 6px; font-size: 24px; }
+
+/* Focus: visible at TV distance. Every .focusable gets this. */
+.focusable { outline: none; }
+.focusable.focused {
+  outline: 5px solid var(--accent-bright); outline-offset: 4px;
+  box-shadow: 0 0 0 4px #141830, 0 12px 40px rgba(0,0,0,.55);
+  transform: translateY(-4px);
+}
+
+/* ---- Home tiles (4 across) ---- */
+.tiles { display: flex; gap: 28px; margin-top: 12px; }
+.tile {
+  flex: 1; height: 380px; border-radius: 24px; padding: 36px 32px;
+  background: #1A1F3E; border: 2px solid #464E82; cursor: pointer;
+}
+.tile-ico { font-size: 84px; color: var(--accent-bright); margin-bottom: 22px; }
+.tile-title { font-size: 44px; font-weight: bold; margin-bottom: 12px; }
+.tile-sub { font-size: 26px; color: #AFB4C8; line-height: 1.4; }
+
+/* ---- Live TV: sidebar + grid ---- */
+.livetv-wrap { display: flex; height: 780px; }
+.sidebar { width: 340px; background: #1A1F3E; border-radius: 20px; padding: 28px 24px; display: flex; flex-direction: column; }
+.side-title { font-size: 30px; font-weight: bold; color: var(--accent-bright); margin-bottom: 22px; }
+.livedot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: #E62832; margin-right: 12px; }
+#cat-list { flex: 1; overflow: hidden; }
+.cat {
+  font-size: 26px; color: #D5D8E8; padding: 13px 16px; border-radius: 12px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.cat.focused { background: var(--accent-bright); color: var(--accent-on); font-weight: bold; outline: none; box-shadow: none; transform: none; }
+.side-foot { font-size: 22px; color: #AFB4C8; margin-top: 14px; }
+.main { flex: 1; margin-left: 36px; display: flex; flex-direction: column; min-width: 0; }
+.main-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; }
+.main-sub { font-size: 24px; color: #AFB4C8; margin-top: 6px; }
+.search-pill {
+  font-size: 26px; color: #AFB4C8; background: #262C4E; border: 2px solid #464E82;
+  border-radius: 30px; padding: 12px 34px; cursor: pointer;
+}
+.search-pill.focused { border-color: var(--accent-bright); color: #fff; }
+.grid { display: flex; flex-wrap: wrap; gap: 22px; align-content: flex-start; overflow: hidden; }
+.card {
+  width: 318px; height: 168px; border-radius: 18px; padding: 20px 22px;
+  background: #1A1F3E; border: 2px solid #2A3054; cursor: pointer; position: relative;
+}
+.card .card-init {
+  width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 26px; font-weight: bold; margin-bottom: 14px; color: #fff;
+}
+.card .card-name { font-size: 27px; font-weight: bold; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .card-sub { font-size: 21px; color: #AFB4C8; margin-top: 6px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .card-badge {
+  position: absolute; top: 16px; right: 16px; font-size: 19px; font-weight: bold;
+  background: #E62832; color: #fff; border-radius: 8px; padding: 4px 10px;
+}
+.card .card-badge.podcast { background: #6A1B9A; }
+.card .card-badge.radio { background: #00897B; }
+.card .card-badge.yt { background: #C62828; }
+
+.row {
+  display: flex; justify-content: space-between; align-items: center;
+  background: #1A1F3E; border: 2px solid #2A3054; border-radius: 16px;
+  padding: 22px 28px; margin-bottom: 18px; cursor: pointer;
+}
+.row .row-title { font-size: 30px; font-weight: bold; }
+.row .row-sub { font-size: 24px; color: #AFB4C8; margin-top: 6px; }
+.row .row-val { font-size: 26px; color: var(--accent-bright); text-align: right; max-width: 480px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.action .row-title { color: var(--accent-bright); }
+
+/* ---- Top picks ---- */
+.badge-src { font-size: 28px; color: var(--accent-bright); vertical-align: middle; }
+.picks-row { display: flex; gap: 26px; overflow: hidden; margin-top: 8px; padding: 10px 10px 12px 12px; }
+.pick {
+  width: 300px; height: 420px; border-radius: 18px; background: #1A1F3E;
+  border: 2px solid #2A3054; padding: 24px; cursor: pointer; flex-shrink: 0;
+}
+.pick .pick-art {
+  height: 220px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  font-size: 56px; font-weight: bold; color: #fff; margin-bottom: 20px;
+}
+.pick .pick-name { font-size: 28px; font-weight: bold; line-height: 1.3; }
+.pick .pick-sub { font-size: 23px; color: #AFB4C8; margin-top: 10px; line-height: 1.4; }
+.picks-info { margin-top: 34px; font-size: 24px; color: #AFB4C8; line-height: 1.5; max-width: 1500px; }
+
+/* ---- Games ---- */
+.games-big { font-size: 44px; font-weight: bold; margin: 8px 0 10px; }
+.games-switch { font-size: 38px; margin-bottom: 30px; }
+.games-rows { width: 880px; }
+.games-rows .row .row-title { font-size: 32px; }
+
+/* ---- Player ---- */
+#screen-player { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; padding: 0; z-index: 10; }
+#player-wrap { position: relative; width: 100%; height: 100%; }
+#video { width: 100%; height: 100%; background: #000; }
+#player-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 56px 40px;
+  background: linear-gradient(transparent, rgba(0,0,0,.85));
+}
+#player-title { font-size: 40px; font-weight: bold; }
+#player-sub { font-size: 26px; color: #C9CDDD; margin-top: 8px; }
+#player-status {
+  position: absolute; left: 0; right: 0; top: 44%; text-align: center;
+  font-size: 36px; color: #fff; text-shadow: 0 2px 12px #000;
+}
+#radio-panel { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--bg1); }
+#radio-logo { width: 220px; height: 220px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 72px; font-weight: bold; }
+#radio-name { font-size: 44px; font-weight: bold; margin-top: 36px; }
+.eq { display: flex; gap: 10px; align-items: flex-end; height: 90px; margin-top: 40px; }
+.eq span { width: 18px; background: var(--accent-bright); animation: eq 0.9s ease-in-out infinite alternate; }
+.eq span:nth-child(1) { height: 40%; animation-delay: 0s; }
+.eq span:nth-child(2) { height: 80%; animation-delay: .15s; }
+.eq span:nth-child(3) { height: 55%; animation-delay: .3s; }
+.eq span:nth-child(4) { height: 90%; animation-delay: .45s; }
+.eq span:nth-child(5) { height: 35%; animation-delay: .6s; }
+.eq.paused span { animation-play-state: paused; }
+@keyframes eq { from { transform: scaleY(.4); } to { transform: scaleY(1); } }
+#radio-hint { font-size: 26px; color: #AFB4C8; margin-top: 36px; }
+
+/* ---- Toast ---- */
+#toast {
+  position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%);
+  background: #262C4E; border: 2px solid var(--accent-bright); border-radius: 14px;
+  padding: 20px 36px; font-size: 28px; z-index: 50; max-width: 1500px; text-align: center;
+}
+
+/* ---- Update banner (0.3.1) ---- */
+#update-banner {
+  background: var(--accent); color: var(--accent-on);
+  border-radius: 16px; padding: 18px 28px; margin: 6px 0 18px 0; cursor: pointer;
+}
+#update-banner-title { font-size: 30px; font-weight: bold; }
+#update-banner-sub { font-size: 22px; margin-top: 4px; opacity: .85; }
+
+/* ---- Themes picker ---- */
+.theme-grid { display: flex; flex-wrap: wrap; gap: 22px; align-content: flex-start; overflow: hidden; }
+.theme-card {
+  width: 318px; height: 196px; border-radius: 18px; padding: 22px;
+  background: #1A1F3E; border: 2px solid #2A3054; cursor: pointer; position: relative;
+}
+.theme-card .theme-swatch {
+  width: 58px; height: 58px; border-radius: 50%; margin-bottom: 14px;
+  border: 3px solid rgba(255,255,255,.35);
+}
+.theme-card .theme-name { font-size: 27px; font-weight: bold; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.theme-card .theme-kind { font-size: 21px; color: #AFB4C8; margin-top: 6px; }
+.theme-card .theme-now {
+  position: absolute; top: 16px; right: 16px; font-size: 19px; font-weight: bold;
+  background: var(--accent-bright); color: var(--accent-on); border-radius: 8px; padding: 4px 10px;
+}
+.theme-head { display: flex; justify-content: space-between; align-items: baseline; }
+.theme-current { font-size: 26px; color: var(--accent-bright); font-weight: bold; }
+
+/* ---- 0.3 Android-style scrolling home ---- */
+.home-scroll { height: 800px; overflow-y: auto; overflow-x: hidden; padding-right: 12px; }
+.home-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 40px; }
+.pill {
+  font-size: 24px; color: #D5D8E8; background: #262C4E; border: 2px solid #464E82;
+  border-radius: 30px; padding: 12px 26px; cursor: pointer; white-space: nowrap;
+}
+.pill.focused { border-color: var(--accent-bright); color: #fff; }
+.pill.on { background: var(--accent-bright); color: var(--accent-on); font-weight: bold; border-color: var(--accent-bright); }
+#home-rows { margin-top: 6px; }
+.hrow { margin-bottom: 34px; }
+/* Row titles are flex (not inline spans): in Arabic the inline bidi
+ * reorder made the bold title overlap the start of the hint text.
+ * Flex keeps title left, hint right, in every language. */
+.hrow-title { font-size: 32px; font-weight: bold; margin-bottom: 16px; display: flex; align-items: baseline; gap: 14px; }
+.hrow-title .hrow-hint { font-size: 22px; font-weight: normal; color: #AFB4C8; flex: 1; min-width: 0; }
+.hrow-items { display: flex; gap: 22px; align-items: stretch; overflow: hidden; padding: 8px 8px 12px 8px; }
+
+/* Widgets: widths follow size — Small 300, Medium 430, Large 570 (px). */
+.widget {
+  border-radius: 18px; padding: 22px 24px; background: #1A1F3E; border: 2px solid #2A3054;
+  cursor: pointer; flex-shrink: 0; height: 190px;
+}
+.widget.w-small { width: 300px; }
+.widget.w-medium { width: 430px; }
+.widget.w-large { width: 570px; }
+.widget .w-cap { font-size: 20px; letter-spacing: 2px; color: var(--accent-bright); font-weight: bold; margin-bottom: 10px; }
+.widget .w-big { font-size: 52px; font-weight: bold; line-height: 1.1; }
+.widget .w-line { font-size: 24px; color: #D5D8E8; margin-top: 8px; line-height: 1.35; }
+.widget .w-small-line { font-size: 21px; color: #AFB4C8; margin-top: 6px; }
+.widget.w-large .w-big { font-size: 64px; }
+
+/* Your apps row */
+.appcard {
+  width: 250px; height: 190px; border-radius: 18px; padding: 20px 22px;
+  background: #1A1F3E; border: 2px solid #2A3054; cursor: pointer; flex-shrink: 0;
+}
+.appcard .app-init {
+  width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 26px; font-weight: bold; color: #fff; margin-bottom: 14px;
+}
+.appcard .app-name { font-size: 27px; font-weight: bold; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appcard .app-sub { font-size: 21px; color: #AFB4C8; margin-top: 6px; line-height: 1.3; }
+.appcard.unverified { opacity: 0.75; }
+.appcard.unverified .app-sub { color: #FFB74D; }
+
+/* Home section rows (Live TV / Top picks / Sections) reuse .card/.pick */
+.hrow .card { height: 168px; }
+.sect-card {
+  width: 340px; height: 190px; border-radius: 18px; padding: 24px 26px;
+  background: #1A1F3E; border: 2px solid #2A3054; cursor: pointer; flex-shrink: 0;
+}
+.sect-card .sect-ico { font-size: 52px; color: var(--accent-bright); margin-bottom: 14px; }
+.sect-card .sect-title { font-size: 32px; font-weight: bold; }
+.sect-card .sect-sub { font-size: 23px; color: #AFB4C8; margin-top: 8px; line-height: 1.35; }
+.see-all {
+  width: 250px; height: 168px; border-radius: 18px; padding: 20px 22px;
+  background: #262C4E; border: 2px dashed #464E82; cursor: pointer; flex-shrink: 0;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.see-all .see-title { font-size: 28px; font-weight: bold; color: var(--accent-bright); }
+.see-all .see-sub { font-size: 22px; color: #AFB4C8; margin-top: 8px; }
+
+/* ---- Settings + Wi-Fi screens (rows reuse the .row card) ---- */
+.settings-rows { width: 1200px; }
+.settings-rows .row .row-title { font-size: 30px; }
+.settings-about { margin-top: 26px; font-size: 24px; color: #AFB4C8; line-height: 1.6; }
+.settings-about .about-title { font-size: 30px; font-weight: bold; color: #fff; margin-bottom: 8px; }
+.wifi-status-card {
+  display: flex; align-items: center; gap: 28px;
+  background: #1A1F3E; border: 2px solid #2A3054; border-radius: 18px;
+  padding: 30px 34px; margin-bottom: 28px; width: 1200px;
+}
+.wifi-status-card .wifi-dot-big { width: 28px; height: 28px; border-radius: 50%; background: #9E9E9E; flex-shrink: 0; }
+.wifi-status-card .wifi-dot-big.on { background: #00C853; }
+.wifi-status-card .wifi-big { font-size: 40px; font-weight: bold; }
+.wifi-status-card .wifi-sub { font-size: 24px; color: #AFB4C8; margin-top: 6px; line-height: 1.45; }
+
+/* ---- Managers (Widgets / Apps) ---- */
+.mgr-rows { width: 1500px; }
+.mgr-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 18px;
+  background: #1A1F3E; border: 2px solid #2A3054; border-radius: 16px;
+  padding: 20px 26px; margin-bottom: 18px;
+}
+.mgr-row .mgr-name { width: 420px; flex-shrink: 0; }
+.mgr-row .mgr-title { font-size: 30px; font-weight: bold; }
+.mgr-row .mgr-sub { font-size: 23px; color: #AFB4C8; margin-top: 6px; line-height: 1.35; }
+.mgr-row.off { opacity: 0.55; }
+.mgr-btn {
+  font-size: 26px; font-weight: bold; background: #262C4E; border: 2px solid #464E82;
+  border-radius: 12px; padding: 14px 22px; cursor: pointer; white-space: nowrap; color: #fff;
+}
+.mgr-btn.focused { border-color: var(--accent-bright); background: var(--accent-bright); color: var(--accent-on); }
+.mgr-btn.wide { min-width: 170px; text-align: center; }
+
+/* ---- Read Me screen ---- */
+.readme-body { width: 1500px; margin-top: 8px; }
+.readme-body .readme-p { font-size: 26px; line-height: 1.6; color: #D5D8E8; margin-bottom: 20px; }
+
+/* ---- Photos picker ---- */
+.photo-grid { display: flex; flex-wrap: wrap; gap: 22px; align-content: flex-start; margin-top: 10px; }
+.photo-card {
+  width: 560px; border-radius: 18px; padding: 18px;
+  background: #1A1F3E; border: 2px solid #2A3054; cursor: pointer; position: relative;
+}
+.photo-card .photo-thumb { width: 100%; height: 260px; object-fit: cover; border-radius: 12px; display: block; }
+.photo-card .photo-name { font-size: 27px; font-weight: bold; margin-top: 14px; }
+.photo-card .theme-now {
+  position: absolute; top: 30px; right: 30px; font-size: 19px; font-weight: bold;
+  background: var(--accent-bright); color: var(--accent-on); border-radius: 8px; padding: 4px 10px;
+}

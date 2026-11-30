@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Cemba Home — Tizen 0.3.1 (packaged 2026-11-30, sha256 in packaging report)
+     0.3.1 = 0.3.0 + GitHub repo + automatic update check (version.json).
+     Target: Samsung UN43NU6900, Tizen 4.0 (2018). App resolution 1920x1080.
+     This is a web app: HTML/CSS/JS only. It is NOT a launcher — Samsung
+     does not let any app replace Smart Hub; it opens as an app.
+     Install via Apps2Samsung, which signs this unsigned .wgt with a
+     Samsung Partner certificate for this TV's DUID. -->
+<widget xmlns="http://www.w3.org/ns/widgets"
+        xmlns:tizen="http://tizen.org/ns/widgets"
+        id="com.bacem.cembahome" version="0.3.1" viewmodes="fullscreen">
+  <tizen:application id="com.bacem.cembahome" package="com.bacem.cembahome" required_version="4.0"/>
+  <content src="index.html"/>
+  <name>Cemba Home</name>
+  <icon src="icon.png"/>
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable"/>
+  <!-- Network: streams come from many hosts (broadcasters, Tubi, providers),
+       so the prototype allows all origins. Tighten to a list before release. -->
+  <access origin="*"/>
+  <!-- Public privileges only — nothing here needs a Partner certificate:
+       internet (streams + Tubi + provider APIs + Open-Meteo weather),
+       tv.inputdevice (remote media keys),
+       tv.window + systeminfo (Games: direct HDMI switch, see js/app.js),
+       application.launch (open Samsung's TV viewer after the HDMI switch,
+       TizenTube for YouTube links once its app id is confirmed, and
+       the Your-apps row),
+       application.info (0.3: list installed apps for the Your-apps row
+       via tizen.application.getAppsInfo — public, see Samsung
+       Application API docs). -->
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.window"/>
+  <tizen:privilege name="http://tizen.org/privilege/systeminfo"/>
+  <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+  <tizen:privilege name="http://tizen.org/privilege/application.info"/>
+  <tizen:profile name="tv"/>
+</widget>

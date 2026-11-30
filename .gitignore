@@ -1,0 +1,5 @@
+# Built packages — releases carry the .wgt, git carries the source.
+*.wgt
+# Preview screenshots — local only, not part of the source.
+previews/
+.DS_Store

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Cemba Home — Tizen prototype</title>
+<link rel="stylesheet" href="css/style.css">
+<!-- Samsung Product API (AVPlay, TV input device). Only exists on the TV;
+     on a desktop browser this 404s silently and the app falls back to HTML5. -->
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<!-- hls.js: ONLY for the desktop-browser preview, so HLS actually plays
+     there. On Tizen 4.0 (Chromium 56) this modern build will NOT run —
+     the TV path is AVPlay (see js/app.js playWithAvPlay). -->
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/lang.js"></script>
+<script src="js/app.js"></script>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">CEMBA <span>HOME</span></div>
+    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.1 &middot; <span id="clock"></span></div>
+  </header>
+
+  <!-- STICKY TAB BAR — like Android Cemba Home. A tab OPENS its section
+       FULL (Home = the scrolling home page, Live TV = the full guide,
+       Top picks / Games / Themes = their full screens). The bar sits
+       outside every .screen, so it stays visible on every screen.
+       Wi-Fi and Settings sit on the RIGHT of the bar, after the tabs
+       with a gap — like Android (Nov 13). Manage / Move pills live in
+       the second row, also always visible. -->
+  <div id="tabbar-wrap">
+    <nav id="tabbar">
+      <div class="tab focusable selected" data-tab="home" data-row="-2" data-col="0" tabindex="0" data-i18n="tab_home">Home</div>
+      <div class="tab focusable" data-tab="livetv" data-row="-2" data-col="1" tabindex="0" data-i18n="tab_livetv">Live TV</div>
+      <div class="tab focusable" data-tab="picks" data-row="-2" data-col="2" tabindex="0" data-i18n="tab_picks">Top picks</div>
+      <div class="tab focusable" data-tab="games" data-row="-2" data-col="3" tabindex="0" data-i18n="tab_games">Games</div>
+      <div class="tab focusable" data-tab="themes" data-row="-2" data-col="4" tabindex="0" data-i18n="tab_themes">Themes</div>
+      <div id="tabbar-right">
+        <div class="tab focusable" id="pill-wifi" data-action="wifi" data-row="-2" data-col="5" tabindex="0"><span class="wifi-dot" id="wifi-dot"></span><span id="wifi-label">Wi-Fi</span></div>
+        <div class="tab focusable" id="pill-settings" data-action="settings" data-row="-2" data-col="6" tabindex="0" data-i18n="settings">Settings</div>
+      </div>
+    </nav>
+    <div id="tabbar-manage">
+      <div class="pill focusable" id="pill-mgr-widgets" data-action="mgr:widgets" data-row="-1" data-col="0" tabindex="0" data-i18n="mgr_widgets">Widgets &mdash; Manage</div>
+      <div class="pill focusable" id="pill-mgr-apps" data-action="mgr:apps" data-row="-1" data-col="1" tabindex="0" data-i18n="mgr_apps">Apps &mdash; Manage</div>
+      <div class="pill focusable" id="pill-move" data-action="home:move" data-row="-1" data-col="2" tabindex="0">Move: Off</div>
+    </div>
+  </div>
+
+  <!-- HOME — 0.3 Android-style scrolling home: widgets, Your apps,
+       then Live TV / Top picks / Games / Themes rows below,
+       all on this ONE page. Rows are rendered by js/app.js renderHome()
+       from the saved order (see README). -->
+  <section id="screen-home" class="screen home-scroll">
+    <div class="home-head">
+      <div>
+        <h1 data-i18n="home_title">What do you want to watch?</h1>
+        <p class="sub" data-i18n="home_sub">Widgets &middot; Your apps &middot; Live TV &middot; Top picks &middot; Games &middot; Themes &nbsp;—&nbsp; an app you open, not a home-screen replacement.</p>
+      </div>
+    </div>
+    <div id="update-banner" class="hidden"><div id="update-banner-title"></div><div id="update-banner-sub"></div></div>
+    <div id="home-rows"></div>
+    <div class="hint" data-i18n="home_hint">Tabs: Left / Right to pick a tab, OK opens that section full &nbsp;&middot;&nbsp; Down into the section &nbsp;&middot;&nbsp; Up back to tabs &nbsp;&middot;&nbsp; Move: On, then Left / Right moves the focused card &nbsp;&middot;&nbsp; Back for home</div>
+    <div class="note" data-i18n="home_note">YouTube live channels &amp; podcasts open in TizenTube on the TV. Free channels play inside this app.</div>
+  </section>
+
+  <!-- WIDGETS MANAGER -->
+  <section id="screen-widgets" class="screen hidden">
+    <h1 data-i18n="mgr_widgets_title">Widgets</h1>
+    <p class="sub" data-i18n="mgr_widgets_sub">Show, hide, resize or move the widgets on Home — like Android. Box Care is not here: it shows an Android box's storage, which a Samsung TV does not have.</p>
+    <div id="mgr-widgets-rows" class="mgr-rows"></div>
+    <div class="hint" data-i18n="mgr_widgets_hint">Up / Down to pick a widget &nbsp;&middot;&nbsp; OK on ON / OFF to show or hide &nbsp;&middot;&nbsp; OK on Size to change Small / Medium / Large &nbsp;&middot;&nbsp; OK on &#9664; / &#9654; to move it &nbsp;&middot;&nbsp; Back for home</div>
+  </section>
+
+  <!-- APPS MANAGER -->
+  <section id="screen-apps" class="screen hidden">
+    <h1 data-i18n="mgr_apps_title">Your apps</h1>
+    <p class="sub" data-i18n="mgr_apps_sub">Samsung TV apps, in your order. On the TV this list comes from the TV itself; the IDs shown here in the preview are placeholders, not verified.</p>
+    <div id="mgr-apps-rows" class="mgr-rows"></div>
+    <div class="hint" data-i18n="mgr_apps_hint">Up / Down to pick an app &nbsp;&middot;&nbsp; OK on ON / OFF to show or hide &nbsp;&middot;&nbsp; OK on &#9664; / &#9654; to move it &nbsp;&middot;&nbsp; Back for home</div>
+  </section>
+
+  <!-- LIVE TV -->
+  <section id="screen-livetv" class="screen hidden">
+    <div class="livetv-wrap">
+      <aside class="sidebar">
+        <div class="side-title"><span class="livedot"></span><span data-i18n="livetv_side">Live TV</span></div>
+        <div id="cat-list"></div>
+        <div class="side-foot" id="cat-count"></div>
+      </aside>
+      <div class="main">
+        <div class="main-head">
+          <div><h2 id="grid-title">All channels</h2><div class="main-sub" id="grid-sub"></div></div>
+          <div class="search-pill" id="search-pill" data-i18n="search">Search</div>
+        </div>
+        <div id="grid" class="grid"></div>
+        <div class="hint" data-i18n="livetv_hint">Up / Down to move &nbsp;&middot;&nbsp; Left to categories &nbsp;&middot;&nbsp; OK to play &nbsp;&middot;&nbsp; Back for home</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOP PICKS -->
+  <section id="screen-picks" class="screen hidden">
+    <h1><span data-i18n="picks_title">Top picks</span> <span class="badge-src">from Tubi</span></h1>
+    <p class="sub" id="picks-status">Loading the Tubi catalogue&hellip;</p>
+    <div id="picks-row" class="picks-row"></div>
+    <div class="picks-info" id="picks-info"></div>
+    <div class="hint" data-i18n="picks_hint">Left / Right to browse &nbsp;&middot;&nbsp; OK to open &nbsp;&middot;&nbsp; Back for home</div>
+  </section>
+
+  <!-- GAMES (HDMI) -->
+  <section id="screen-games" class="screen hidden">
+    <h1 data-i18n="games_title">Games</h1>
+    <div id="games-picker" class="hidden">
+      <p class="sub" data-i18n="games_q">Which HDMI port is the retro game stick on?</p>
+      <p class="sub-dim" data-i18n="games_q_sub">Pick once &mdash; Cemba remembers it, so next time it knows automatically.</p>
+      <div class="games-rows" id="games-picker-rows"></div>
+    </div>
+    <div id="games-main" class="hidden">
+      <div class="games-big">Retro Games</div>
+      <div class="games-switch" id="games-switch">Switch your TV to HDMI 1</div>
+      <div class="games-rows" id="games-main-rows"></div>
+      <p class="sub-dim" id="games-fallback"></p>
+      <p class="sub-dim" id="games-direct-note"></p>
+    </div>
+    <div class="hint" data-i18n="games_hint">Up / Down to move &nbsp;&middot;&nbsp; OK to choose &nbsp;&middot;&nbsp; Back for home</div>
+  </section>
+
+  <!-- THEMES -->
+  <section id="screen-themes" class="screen hidden">
+    <div class="theme-head">
+      <div><h1 data-i18n="themes_title">Themes</h1><p class="sub" data-i18n="themes_sub">Pick one — it applies at once, like on Android.</p></div>
+      <div class="theme-current" id="themes-current"></div>
+    </div>
+    <div id="theme-grid" class="theme-grid"></div>
+    <div class="hint" data-i18n="themes_hint">Arrows to move &nbsp;&middot;&nbsp; OK to apply &nbsp;&middot;&nbsp; Back for home</div>
+    <div class="note" data-i18n="themes_note">Colour and gradient backgrounds only in this version — no club crest or photo backgrounds yet.</div>
+  </section>
+
+  <!-- SETTINGS — in-app, like Android Settings (no Box Care, no power
+       off/restart, no Android-only settings — those do not exist on a
+       Samsung TV). Rows are rendered by js/app.js renderSettings(). -->
+  <section id="screen-settings" class="screen hidden">
+    <h1 data-i18n="settings_title">Settings</h1>
+    <p class="sub" data-i18n="settings_sub">Cemba Home on this Samsung TV.</p>
+    <div id="settings-rows" class="settings-rows"></div>
+    <div id="settings-about" class="settings-about"></div>
+    <div class="hint" data-i18n="settings_hint">Up / Down to pick &nbsp;&middot;&nbsp; OK to open &nbsp;&middot;&nbsp; Back for home</div>
+  </section>
+
+  <!-- PHOTOS — opened from Settings → Photos. Pick a background
+       photo for Home: bundled photos (img/bg-*.jpg, inside the .wgt)
+       or "Choose a photo from files" (<input type=file> — best
+       effort on the TV, see js/app.js onPhotoFile). The photo is
+       drawn on <body> under a dark overlay; the theme accent stays
+       on top of it. -->
+  <section id="screen-photos" class="screen hidden">
+    <h1 data-i18n="photos_title">Photos</h1>
+    <p class="sub" data-i18n="photos_sub">Pick a background photo for Home — it sits under the theme colours, so text stays readable.</p>
+    <div id="photos-rows" class="settings-rows"></div>
+    <div id="photos-current" class="sub-dim"></div>
+    <div id="photos-grid" class="photo-grid"></div>
+    <div class="hint" data-i18n="photos_hint">Arrows to move · OK to apply · Back for Settings</div>
+    <input type="file" id="photo-file" accept="image/*" style="display:none">
+  </section>
+
+  <!-- READ ME — opened from Settings → Read Me. Explains the app in
+       the current language. Text is rendered by js/app.js renderReadme().
+       The short About line (version/device) stays in Settings below the
+       rows; the full explanation lives only here. -->
+  <section id="screen-readme" class="screen hidden">
+    <h1 data-i18n="readme_title">Read Me</h1>
+    <div id="readme-body" class="readme-body"></div>
+    <div class="hint" data-i18n="readme_hint">Up / Down to read · Back for Settings</div>
+  </section>
+
+  <!-- WI-FI — status card + a button that opens the Samsung TV's own
+       network settings. The network name (SSID) is not shown: Tizen
+       does not reliably report it to a web app — same reason Android
+       shows only the green dot when the SSID is unavailable. -->
+  <section id="screen-wifi" class="screen hidden">
+    <h1 data-i18n="wifi_title">Wi-Fi</h1>
+    <div id="wifi-status"></div>
+    <div id="wifi-rows" class="settings-rows"></div>
+    <div class="hint" data-i18n="wifi_hint">Up / Down to pick &nbsp;&middot;&nbsp; OK to open &nbsp;&middot;&nbsp; Back for home</div>
+    <div class="note" data-i18n="wifi_manual">On the TV remote you can also open it by hand: Settings &rarr; General &rarr; Network.</div>
+  </section>
+
+  <!-- PLAYER -->
+  <section id="screen-player" class="screen hidden">
+    <div id="player-wrap">
+      <video id="video" playsinline></video>
+      <div id="radio-panel" class="hidden">
+        <div id="radio-logo">?</div>
+        <div id="radio-name">Radio</div>
+        <div class="eq"><span></span><span></span><span></span><span></span><span></span></div>
+        <div id="radio-hint">&#9834; Radio &mdash; press OK to pause</div>
+      </div>
+      <div id="player-bar">
+        <div id="player-title">Loading&hellip;</div>
+        <div id="player-sub"></div>
+      </div>
+      <div id="player-status">Loading&hellip;</div>
+    </div>
+  </section>
+
+  <div id="toast" class="hidden"></div>
+</div>
+</body>
+</html>

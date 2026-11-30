@@ -1,0 +1,757 @@
+# Cemba Home — Tizen prototype 0.1
+
+For Bacem's Samsung 43" UN43NU6900 (2018, Tizen 4.0). **Preview only — not
+tested on the TV, no `.wgt` packaged, nothing published.** Preview first,
+package only on his go.
+
+## What it is
+
+A from-scratch Tizen **web app** (HTML/CSS/ES5 JavaScript, `index.html` +
+`css/style.css` + `js/data.js` + `js/app.js`, manifest draft `config.xml`).
+It is an app you open — Samsung does not let any app replace Smart Hub, so
+this is **not** a launcher/home replacement. Same install route as Morph TV
+when packaged: Developer Mode → Apps2Samsung → Partner-signed `.wgt`.
+
+Scope approved 2026-11-29: **Live TV + Top picks + Games (HDMI)**.
+
+**My IPTV REMOVED 2026-11-30 at Bacem's request** — the My IPTV tab, home row and full setup screen (Xtream/m3u) are gone from this Tizen version. Remaining tabs/sections: Home, Live TV, Top picks, Games, Themes. The provider-channels code that used to prepend a "My IPTV" category to Live TV is also removed; there is no provider list to show and no replacement was invented. (The Android Cemba Home still has My IPTV — this removal is Tizen-only.)
+No Kids timer/lock, no Continue watching, no Kids profile.
+
+## GitHub + automatic updates (0.3.1, NEW 2026-11-30)
+
+- **Repo (new project, separate from Android):**
+  https://github.com/bacem88-source/Cemba_home_tizen — public, main branch.
+  STATUS 2026-11-30: the repo does NOT exist yet — creating it through
+  the GitHub connector failed with 403 "Resource not accessible by
+  integration" (a GitHub App cannot create a repository under a user
+  account). Create the empty public repo `Cemba_home_tizen` under
+  bacem88-source on github.com first, then push this folder's text
+  files to its main branch. Until then, `version.json` above is only
+  local and the update check will report "Could not check".
+  The Android launcher lives in its own repo
+  (https://github.com/bacem88-source/Cemba_home); nothing from this
+  Tizen version goes in there. Local git lives in this folder
+  (`.git`, user Bacem Sellami); the `.wgt` files and `previews/` are
+  git-ignored — releases carry the `.wgt`, git carries the source.
+- **version.json** at the repo root carries the latest version, like
+  Android's: `{"versionCode":2,"versionName":"0.3.1","wgtUrl":"…/releases/download/v0.3.1/CembaHome-Tizen-0.3.1.wgt","notes":"…"}`.
+  Version codes: 0.3.0 was 1, 0.3.1 is 2 — bump the code on every
+  release, or the app cannot tell a newer version apart.
+- **Automatic update check** (`js/app.js`, modelled on Android
+  v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
+  once a day (`localStorage cemba_update_last_check`), the app fetches
+  `https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json`
+  (cache-busted with `?t=now`, 10 s timeout). If `versionCode` is
+  higher than the installed one, a gold banner appears on Home
+  ("Update available — version X", tap it to open Settings) and the
+  Settings row "Check for updates" says the version is available.
+  **Settings → Check for updates** runs the same check on demand:
+  "Checking for updates…" at once, then "You are up to date —
+  version 0.3.1", "Update available — version X", or "Could not
+  check for updates" if the fetch fails. The newest version found
+  is remembered (`cemba_update_known`) so the banner survives a
+  restart until a check says up to date again. A failed check says
+  nothing on its own and never blocks the app; a version is never
+  invented — a missing or malformed version.json means nothing happens.
+- **Honest limit — no self-install:** a sideloaded Tizen `.wgt`
+  CANNOT install its own update on the TV. The app only *announces*
+  the new version; Bacem installs the new `.wgt` with Apps2Samsung,
+  like now. (Android downloads and installs its APK itself; Tizen
+  has no equivalent for a sideloaded web app.)
+- **Release asset not published yet:** `version.json` already points
+  at `releases/download/v0.3.1/CembaHome-Tizen-0.3.1.wgt`, but no
+  GitHub release exists for it yet — the 0.3.1 `.wgt` is delivered
+  as a file for now. Publish a v0.3.1 release carrying that file and
+  the URL starts working.
+- **Binary assets:** the GitHub push carries text files only
+  (the connector that pushes to GitHub accepts UTF-8 text, not
+  binary), so `icon.png` and `img/bg-*.jpg` are NOT in the GitHub
+  repo — they are in the local git history and in the packaged
+  `.wgt`. Anyone cloning the repo to build their own `.wgt` needs
+  those 7 files back in place.
+
+## 0.3 — Android-style scrolling home (0.3.1 packaged, see GitHub section above)
+
+Home is now a vertically scrolling home like Android Cemba Home, instead
+of 5 tiles. Top to bottom, in the default order:
+
+1. **Widgets** — Weather (Kitchener, live Open-Meteo, 2 °C / Overcast at
+   build time), Sun (sunrise 7:33 AM / sunset 4:47 PM, 9h 14m daylight),
+   Clock (live time + date), Now Playing (the channel/radio actually
+   playing, or "Nothing playing" — a title is never invented).
+2. **Your apps** — Samsung Tizen apps: YouTube, Netflix, Prime Video,
+   Spotify, TizenTube, Morph TV, Pluto TV.
+3. **Live TV — Tunisia** — first 8 Tunisia channels + "See all Live TV".
+4. **Top picks** — first 8 Movies channels + "See all Top picks".
+5. **Games** — "Switch to HDMI X now" (when a port is saved) + Games card.
+6. **Themes** — first 5 theme cards (tap applies at once) + "See all
+   41 themes".
+
+D-pad: Up/Down between rows, Left/Right inside a row, OK opens, Back
+exits. The header has three pills: **Widgets — Manage**, **Apps —
+Manage**, **Move: Off/On**.
+
+### Tabs open each section full, like Android (Bacem's call, Nov 30)
+
+Home is **ONE scrolling page**, like Android Cemba Home — and the
+tabs now **open each section FULL**, like Android's nav pills opening
+a panel/screen. This **replaces** the earlier one-page-jump design
+(Nov 30, same day): a tab no longer scrolls the Home page to a row —
+`jumpToTab()` is deleted, `openTab()` calls `showScreen(tab.key)`
+instead. A sticky tab bar sits at the very top, above the Manage
+pills, and stays visible on every screen: **Home · Live TV ·
+Top picks · Games · Themes** (5 tabs since My IPTV was removed
+2026-11-30), then a gap, then the **Wi-Fi** and **Settings** pills on
+the right. The selected/active tab is filled with the current theme
+accent (it follows all 41 themes), and so are the Wi-Fi / Settings
+pills when their screen is open.
+
+- **Live TV tab** → the full Live TV guide (sidebar + grid).
+  **Top picks tab** → the full Top picks screen. **Games tab** →
+  the full Games/HDMI screen. **Themes tab** → the full Themes
+  picker. **Home tab** → the scrolling home page (Widgets, Your
+  apps, Live TV row, Top picks row, Games row, Themes row) — it is
+  the Home tab's full view. "See all" cards on the Home rows open
+  the same full screens.
+- **D-pad on the tabs:** Left/Right walks the tabs (and on to the
+  Wi-Fi / Settings pills — Right from Themes reaches Wi-Fi, then
+  Settings), Down or OK opens that section full, Up does nothing.
+  Home tab Down goes to the Manage pills first, Down again enters
+  the widgets row; Up from the widgets row goes back to the pills,
+  Up from the pills back to the Home tab. (Android long-press has
+  no TV-remote equivalent, so this chain is how the pills stay
+  reachable from the remote.) **Back** from any full section
+  returns to Home.
+- Deep links for screenshots: `?tab=livetv`, `?tab=games`,
+  `?tab=themes`, `?tab=picks`, `?tab=home` (each now opens that
+  section full; a stale tab like `?tab=iptv` falls back to Home),
+  plus `?screen=settings` and `?screen=wifi`.
+
+### Settings + Wi-Fi (Bacem's call, Nov 30 — like Android Cemba Home)
+
+Android keeps Wi-Fi and Settings on the right of the home header,
+after the tabs with a gap, and all tabs share the Wi-Fi pill's UI
+(fill with the theme colour when focused/active). Same here.
+
+- **Wi-Fi pill** — green dot when the TV is online, grey when
+  offline (`navigator.onLine`, with `online`/`offline` listeners;
+  the dot updates live). **No SSID is shown** — Tizen does not
+  reliably report the network name to a web app, so none is
+  invented (same reason Android shows only the green dot when the
+  name is unavailable). Tapping the pill opens an in-app Wi-Fi
+  screen: a "Connected / Not connected" status card + an "Open TV
+  network settings" button.
+- **Wi-Fi → Open TV network settings (on the TV):** no published
+  app ID for Samsung's Settings app could be verified in any
+  source, so **nothing is hard-coded**. On the TV the button finds
+  the Settings app in the real installed-apps list
+  (`tizen.application.getAppsInfo()`, name match `/settings/i`) and
+  launches that ID; if it is not listed, or the launch fails, a
+  toast gives the manual path (remote: Settings → General →
+  Network). **In the desktop preview** the same tap only shows a
+  toast saying "Preview only" — there is no `tizen` object and
+  nothing to launch.
+- **Settings pill** — opens an in-app Settings screen (D-pad
+  navigable, Back returns to Home): **Language**, **Widgets
+  manager**, **Apps manager**, **Read Me** (what the app is and
+  how to use it, in the current language), then a short **About**
+  line below the rows (Cemba Home Tizen 0.3, Samsung UN43NU6900,
+  Tizen 4.0). **Not included, on purpose:** Theme (Themes has its
+  own tab), Games HDMI port (Games has its own tab), Box Care (no
+  Android box storage on a Samsung TV), power off/restart, or any
+  Android-only setting. No new privileges were needed
+  (`application.launch` was already in `config.xml`). See the
+  Language section below for the first row.
+- Cosmetic note: while the Settings or Wi-Fi screen is open, its
+  pill fills with the accent **and** the Home tab stays filled too
+  (the active tab is kept — the pill is an overlay on it, not a
+  tab). The screen title makes clear which screen is open.
+
+### D-pad re-check for tabs-full + Settings/Wi-Fi (Playwright, headless Chromium, 1920×1080)
+
+- Tab bar order: Home, Live TV, Top picks, Games, Themes, Wi-Fi,
+  Settings. Wi-Fi dot is green (online) in every shot. No "iptv"
+  anywhere on the page.
+- Right ×1 from Home focuses the Live TV tab; Enter opens the FULL
+  Live TV guide (`screen-livetv`, Live TV tab selected, focus "All
+  channels (107)"); Back returns to Home with the Home tab
+  selected.
+- Right ×6 from Home reaches the Settings pill; Enter opens the
+  Settings screen (rows Language / Widgets / Apps / Photos /
+  Read Me + short About line, Language row focused, Settings pill
+  filled gold); Enter on the Language row cycles the language.
+  Back returns to Home. (Superseded rows — Theme and Games HDMI
+  port were removed from Settings on Nov 30, his calls.)
+- Right ×5 from Home reaches the Wi-Fi pill; Enter opens the Wi-Fi
+  screen ("Connected" status card, "Open TV network settings"
+  button focused, Wi-Fi pill filled gold). `?screen=wifi` opens it
+  directly.
+- Home tab Down → Widgets — Manage pill; Down → Weather widget;
+  Up → Manage pill; Up → Home tab. Full chain still works.
+- `?tab=games` opens the full Games screen (Games tab selected,
+  HDMI picker focused); `?tab=iptv` (stale) falls back to Home.
+  Regression: Themes picker still 41 cards; Live TV guide still
+  renders (Tunisia 12).
+- Two real bugs found by the test and fixed: (1) `renderWifi()`
+  called `updateWifiDot()`, which called `renderWifi()` back — a
+  recursion that overflowed the stack ("Maximum call stack size
+  exceeded" ×2) and left the Wi-Fi screen empty; `updateWifiDot()`
+  now only sets the header dot, never re-renders. (2) `setFocus()`
+  only cleared the focus ring on the current screen's focusables,
+  so a hidden screen kept a stale `.focused` element; it now
+  clears the ring document-wide.
+- Zero page errors. Console resource errors are pre-existing (the
+  `$WEBAPIS/webapis.js` 404 in a desktop browser, and the hls.js /
+  Tubi CDN tunnel failure through this sandbox's proxy) — same as 0.2.
+- (Superseded — one-page-jump era, Nov 30 earlier the same day:
+  Right ×2 from Home focused the Top picks tab and Enter scrolled
+  the same page to the Top picks row; `?tab=livetv` scrolled Home
+  to scrollTop 733. That design is replaced; its screenshots
+  `tabs-livetv.png` / `tabs-games.png` below are stale.)
+
+### Language — English / Français / العربية (Bacem's call, Nov 30)
+
+- **Changed only in Settings → Language** — the first row of the
+  Settings screen. OK on it cycles EN → FR → AR → EN and applies
+  the new language at once, everywhere; the choice is saved in
+  localStorage under key `cemba_lang` (default EN, so nothing
+  changes unless he picks it) and applied on load. There is
+  deliberately **no language pill in the header** (his call).
+- **Strings live in `js/lang.js`** (`CEMBA_STRINGS`, 210+ keys per
+  language; `CEMBA_LANGS` / `CEMBA_CAT_KEYS`): tabs, Wi-Fi/Settings
+  pills, Manage/Move pills, Home heading and row titles, widget
+  titles and labels (Weather/Sun/Clock/Now Playing — including the
+  Widgets manager rows, Size labels and ON/OFF buttons), apps row,
+  Live TV categories (All, Tunisia, News, Arabic, Sport, …) and
+  hints, Top picks, Games (incl. the HDMI picker), Themes, Settings
+  rows, Read Me, Wi-Fi screen, managers, toasts, weather conditions
+  and the Clock date (locale date via `toLocaleDateString`, with an
+  English fallback; French clock is 24-hour, Arabic uses ص/م).
+  `js/app.js` looks every string up through `t(key)` at render
+  time; static headings/hints are tagged `data-i18n` in
+  `index.html` and swapped by `applyLang()`.
+- **Not translated, on purpose:** channel / programme / theme names
+  (proper names), app names, and the LIVE / PODCAST / RADIO badges.
+  Arabic is Modern Standard Arabic for the UI (not Tunisian derja —
+  derja is only for voice/video dialogue).
+- **RTL:** the layout stays **LTR for all three languages**, only
+  `document.lang` changes. Arabic glyphs render correctly inside
+  the LTR layout (Unicode bidi handles the runs), and the D-pad
+  grid moves by `data-col` — in a true RTL page the flex rows
+  visually reverse, so Right would move the focus visually left.
+  Tested in Arabic: Right from the Home tab still focuses the
+  Live TV tab. One real layout bug found by the Arabic screenshot
+  and fixed: the bold row title overlapped the start of its hint
+  in Arabic (inline bidi reorder), so row titles are now flex
+  (title left, hint right) in every language.
+- **Widgets settings live in Settings** (his call, Nov 30): the
+  Widgets row in Settings opens the Widgets manager (show/hide,
+  resize, move). The Widgets — Manage pill on Home is kept as a
+  second route for now.
+- **Read Me** (his call, Nov 30): Settings → Read Me opens a
+  screen with 8 short paragraphs in the current language — what
+  the app is (an app you open, not a home-screen replacement),
+  tabs, D-pad controls, widgets/apps managers, Games HDMI, Themes,
+  Language, Wi-Fi. The short About line (version/device) stays in
+  Settings below the rows; the full explanation lives only in
+  Read Me.
+- Deep links for screenshots: `?lang=fr`, `?lang=ar` (also
+  `?screen=settings&lang=fr`, `?screen=readme&lang=ar`).
+
+#### D-pad re-check for language (Playwright, headless Chromium, 1920×1080)
+
+- `?lang=fr` → Home in French (tabs Accueil / TV en direct /
+  Top choix / Jeux / Thèmes, widgets MÉTÉO / SOLEIL / HORLOGE /
+  EN COURS DE LECTURE, date "Lundi 30 novembre");
+  `?lang=ar` → Home in Arabic (الرئيسية / البث المباشر / …,
+  date "الاثنين، 30 نوفمبر"), `localStorage cemba_lang` = "ar".
+- Settings in French shows the rows Langue / Widgets / Applis /
+  À lire + the short About line (no Theme row, no Games row).
+  OK on the Language row cycles FR → AR → EN, saving
+  `cemba_lang` each time and re-rendering the screen at once.
+- Widgets manager in French: Météo / Soleil / Horloge / En cours
+  de lecture. Live TV in French: categories Toutes les chaînes /
+  Tunisie / Infos — gratuites / Arabe. Read Me in Arabic: 8
+  paragraphs, title اقرأني.
+- Regression: EN tab Right → Live TV tab, Enter opens the full
+  guide, Back returns Home; applying Espérance in French keeps
+  the accent `#FFD200` and `localStorage theme` = `esperance`
+  ("Actuel : Espérance"). Zero page errors.
+
+### Photos — Home background photo (Bacem's call, Nov 30)
+
+- **Settings → Photos** opens a photos picker: **6 bundled
+  background photos** (Sunset, Night sky, Ocean, Desert, Forest,
+  City dusk — `img/bg-*.jpg`, original images drawn procedurally
+  for this prototype, 40–100 KB each, so they ride inside the
+  `.wgt`) plus **"Choose a photo from files →"** and **"Clear
+  photo — back to theme colour"**. OK on a photo applies it at
+  once as the Home background; the theme accent stays on top of
+  it. The photo is drawn on `<body>` under a dark overlay, so
+  white text stays readable; the theme gradient is the fallback
+  underneath and returns when the photo is cleared.
+- **Choice is saved in localStorage**: `cemba_bg` =
+  `{"type":"bundled","id":"sunset"}` (or `{"type":"custom"}`),
+  and a custom photo's downscaled data URL under `cemba_bg_data`.
+  Applied on load (`applyBackground()` in `js/app.js`).
+- **File picker, honestly:** the "Choose a photo" row uses a
+  standard `<input type="file" accept="image/*">`. In the desktop
+  preview it works — tested: picking a file reads it, downscales
+  it to 1280 wide JPEG (~0.75, ~19 KB for the test photo), stores
+  it and applies it at once. **On the TV it is untested and may
+  show no picker at all** — Tizen 4.0 has no documented
+  file-picker UI for web apps, and the TV's own photo viewer is a
+  separate app. The bundled photos are the working route on the
+  TV; if the picker does nothing there, use them. That is the
+  only on-TV unknown for Photos (needs his test, like the HDMI
+  switch).
+- Photos screen is fully translated (EN / FR / AR) like the rest
+  of the UI, and D-pad navigable: the two settings rows use
+  data-row 0–1 and the photo grid starts at data-row 2, so Down
+  from the rows reaches the grid (a row-number collision that
+  made Down miss the grid was found by the D-pad test and fixed).
+  After applying a photo, focus stays on that card.
+- Deep links for screenshots: `?screen=photos`,
+  `?bg=sunset` (preview preset — applies that bundled photo).
+
+#### D-pad re-check for Photos (Playwright, headless Chromium, 1920×1080)
+
+- Photos screen: 6 cards (Sunset / Night sky / Ocean / Desert /
+  Forest / City dusk) + Choose / Clear rows + "No background
+  photo" line. Right ×2 + Enter on Ocean saves
+  `cemba_bg` = `{"type":"bundled","id":"ocean"}` and paints the
+  Home background (dark overlay + `img/bg-ocean.jpg`), toast
+  "Background photo applied."; focus stays on the Ocean card.
+- `?bg=sunset` → Home with the sunset photo behind the widgets,
+  gold accent intact, text readable.
+- File input: picking `img/bg-desert.jpg` stores a 19 KB
+  downscaled data URL under `cemba_bg_data`,
+  `cemba_bg` = `{"type":"custom"}`, "Your own photo is the
+  background now." Clear removes both keys and the body
+  background, back to the theme colours.
+- Settings → Photos by D-pad (Right ×6 to the Settings pill,
+  Enter, Down ×3, Enter) opens the Photos screen. Photos screen
+  in French: Coucher de soleil / Ciel de nuit / Océan / Désert /
+  Forêt / Ville au crépuscule. Zero page errors.
+
+### Moving things (two routes, both tested)
+
+- **Managers** — Widgets manager / Apps manager (same panel style as
+  the Themes picker). Each item row has ◀ / ON-OFF / Size / ▶ buttons
+  (widgets) or ◀ / ON-OFF / ▶ (apps). OK on ◀/▶ moves it one place,
+  OK on ON/OFF hides/shows it, OK on Size cycles Small / Medium /
+  Large. Focus stays on the same cell after each press.
+- **Move mode on Home** — open the "Move" pill (or OK on it): "Move:
+  On". Left/Right then reorders the focused widget/app card inside
+  its own row and keeps focus on the moved card; OK or Back turns
+  Move mode off. (Android uses long-press for this; a TV remote has
+  no reliable long-press, so Move mode is the Tizen equivalent.)
+
+### Storage keys
+
+- `cemba_home_order` — JSON array of row ids
+  `["widgets","apps","livetv","picks","games","themes"]` (row
+  order is saved for a future build; rows themselves are not
+  reorderable yet — an old saved order containing `"sections"` is
+  filtered out).
+- `cemba_widgets` — `{ order:[keys], items:{ key:{on,size} } }`,
+  size 0 Small / 1 Medium / 2 Large.
+- `cemba_apps` — `{ order:[names], items:{ name:{on} } }`.
+- `cemba_wx` — weather cache `{ t, data }`, 30 min.
+- `cemba_lang` — `"en"` / `"fr"` / `"ar"`, the UI language (default
+  EN; changed only in Settings → Language).
+- `cemba_bg` — JSON `{"type":"bundled","id":"sunset"}` or
+  `{"type":"custom"}` (no photo when missing); `cemba_bg_data` —
+  the custom photo's downscaled data URL (1280 wide, JPEG ~0.75).
+- Theme stays under the plain key `"theme"` (Android preference key).
+
+### What is Tizen-only vs Android here
+
+- **Box Care is OMITTED** — Android's Box Care shows the Android
+  box's storage; a Samsung TV has no Android box storage to show.
+- **Timer is omitted** — Kids-only, out of scope.
+- **No Continue watching** — out of scope, as in 0.2.
+- **Your apps are Samsung apps, not Android apps.** On the TV the
+  list comes from `tizen.application.getAppsInfo()` (Samsung
+  Application API, privilege `application.info`, PUBLIC — added to
+  `config.xml` in 0.3), which returns each installed app's real id,
+  name and icon. That runtime list is authoritative: app IDs vary by
+  TV model/year, so nothing is hard-coded as the truth.
+- **App IDs in the preview are placeholders, NOT verified** (see
+  `js/data.js` `CEMBA_TIZEN_APPS`, every entry `verified:false`):
+  YouTube `111299001912`, Netflix `11101200001`, Prime Video
+  `3201910019354`, Spotify `3201606009684` are the legacy numeric IDs
+  from the published homebridge-samsung-tizen list (2018-era TVs use
+  these; 2020+ use the modern package IDs, kept in each entry's
+  `alt`). TizenTube / Morph TV / Pluto TV have `id: null` — no
+  published ID could be verified for the 2018 set, so none is
+  invented; on the TV `getAppsInfo()` finds them by name and they
+  launch with their real ID. In the preview they are shown greyed as
+  "On TV — ID found at runtime".
+- **Now Playing** only knows what this app itself is playing
+  (`state.current`). It cannot see what TizenTube/YouTube is playing
+  in another app — there is no media-session feed across Tizen apps.
+- **Weather/Sun** use the exact Android source: Open-Meteo Kitchener
+  43.4516,-80.4925 (same URL as `MainActivity.fetchWeather`, plus
+  `sunrise,sunset`), labels from `Weather.labelFor`. On failure the
+  widget says "Weather unavailable" — a temperature is never invented.
+- Deep links for screenshots: `?screen=widgets`, `?screen=apps`,
+  `?demo=swapped` (Sun first — proves a move), `?demo=moved-app`
+  (Netflix first).
+
+### D-pad re-check (Playwright, headless Chromium, 1920×1080)
+
+- Enter on "Widgets — Manage" opens the Widgets manager; moving Sun
+  left swaps the order to Sun, Weather, Clock, Now Playing in
+  `localStorage`; toggling Clock OFF removes it from Home
+  (Sun, Weather, Now Playing left); Move mode ON + Right on Sun
+  swaps it back and keeps focus on Sun. Zero page errors.
+- One real bug found by the test and fixed: manager toggle/size
+  actions parsed the wrong URL segment and wrote an `"undefined"`
+  key; fixed, re-tested, Clock OFF now works.
+- Regression: Live TV (Tunisia, 12 cards), Games, Themes (41),
+  Top picks (21) all still render with focus, zero page
+  errors. Console resource errors are pre-existing (the
+  `$WEBAPIS/webapis.js` 404 in a desktop browser, and the hls.js /
+  Tubi CDN tunnel failure through this sandbox's proxy) — same as 0.2.
+
+## Screens (preview in any desktop browser)
+
+Open `index.html`, or deep-link a screen:
+
+| Screen | URL | What it shows |
+|---|---|---|
+| Home | `index.html` | ONE scrolling page: Widgets, Your apps, Live TV, Top picks, Games, Themes — sticky top tabs open each section FULL |
+| Settings | `?screen=settings` | Language, Widgets manager, Apps manager, Photos, Read Me, Check for updates, short About line |
+| Wi-Fi | `?screen=wifi` | Connected / Not connected status card + "Open TV network settings" button |
+| Read Me | `?screen=readme` | What the app is and how to use it, in the current language (8 paragraphs) |
+| Photos | `?screen=photos` | 6 bundled background photos + choose-from-files + clear; applies to Home at once |
+| Widgets manager | `?screen=widgets` | ON/OFF, Size, ◀ ▶ per widget |
+| Apps manager | `?screen=apps` | ON/OFF, ◀ ▶ per Samsung app |
+| Live TV | `?screen=livetv&cat=1` | Sidebar categories + 4-column grid (Android `GRID_COLS=4`) |
+| Top picks | `?screen=picks` | Tubi attempt + Movies live-channel fallback |
+| Games (picker) | `?screen=games` | First open: "Which HDMI port is the retro game stick on?" |
+| Games (saved) | `?screen=games&hdmi=1` | "Switch your TV to HDMI 1" + direct-switch button |
+| Themes | `?screen=themes` | All 41 themes in Android order; OK applies at once |
+| Theme preview | `?theme=esperance` | Home rendered in the Espérance theme (any theme key works) |
+
+D-pad: arrows move, OK opens/plays, Back goes back (twice on Home to exit).
+Media keys: Play 415, Pause 19, Stop 413, Play/Pause 10252, Back 10009.
+
+## Data reused from Android (nothing invented)
+
+Generated `js/data.js` from production v1.1 (code 199),
+`~/workspace/build/launcher/src/com/bacem/launcher/LiveTvActivity.java`:
+
+- **20 categories, 107 channels in "All"** (Android All is 112; minus the 5
+  Kids items — Kids Movies 1, Kids Series 4 — which are out of scope).
+  Tunisia 12 (Watania 1/2, Elyssa, StoryChannel, Mosaique FM + 7 YouTube),
+  News—free 23, Arabic 22, Sport 13 (beIN Sports 1 first), YouTube live 7,
+  World 4, Series 6 (Choufli Hal, El Khottab + 4 HLS), Documentary 6,
+  Movies 21, Music 15.
+- **Radio, 6 categories, 35 stations** (v1.1): Tunisian 15 (Diwan, Mosaique
+  + Tarab/Gold/Tounsi/DJ, Jawhara, Express FM, Radio Tunisie Nationale,
+  RTCI, Zitouna, KnOOz, Radio Misk, Sabra, IFM last — server down),
+  Arabic 4 (Rotana, MBC FM, Al Arabiya FM, 9090), World 3, Canadian 3
+  (CBC Toronto, ICI Première, CFRB 1010), French 6, USA 4. Fallback
+  `alt` streams kept (player tries them on error, like `PlayerActivity`).
+- **Podcasts, 3 categories, 15** (v1.1): TN — Inikass, Mestkouzi,
+  Diaspora Talks, Saad Jmal, ZanZanA; EN — Joe Rogan, Lex Fridman,
+  Huberman Lab, Diary of a CEO, Tim Ferriss, Modern Wisdom; FR —
+  HugoDécrypte Actus, HugoDécrypte Grands Formats, Thinkerview, GDIY.
+- Every name, subtitle, URL, colour, initials and kind copied verbatim;
+  category membership follows `LiveTvActivity.refresh()` (cats 0–10, 14–22).
+  Kinds: 0 YouTube live, 1 free HLS, 5 series title, 7 radio, 8 podcast.
+  `ua:"desktop"` = L'Equipe (needs a desktop Chrome UA — Android sends
+  `DESK_UA`, Tizen sends it via `AVPlay.setStreamingProperty("USER_AGENT")`).
+- **My IPTV — REMOVED 2026-11-30 at Bacem's request.** It used to be a port
+  of `Iptv.java` + `MainActivity` Settings > My IPTV — Xtream
+  (`player_api.php`, `get_live_categories`/`get_live_streams`,
+  `/live/<user>/<pass>/<id>.m3u8`) or m3u playlist link (`#EXTINF`
+  parsing), same pref keys (`iptv_type/server/user/pass/m3u`), Test
+  connection, provider channels landing in Live TV as a "My IPTV"
+  category. All of that code is deleted from `js/app.js` and the
+  setup screen from `index.html`; the "My IPTV" Live TV category is
+  gone with it, and no replacement was invented.
+- **Top picks**: Android source is Tubi's web API (`Tubi.java`) —
+  anonymous device token (two-step HMAC handshake), `GET
+  tensor-cdn.production-public.tubi.io/api/v8/homescreen`
+  (group_start=0, group_size=7, contents_limit=10), max 30 titles,
+  6-hour cache, titles open `tubitv.com/movies/{id}`. The prototype
+  attempts the call, and on failure (no token yet) shows the 21 real
+  Movies live channels instead — labelled, so nothing is invented.
+- **Games**: mirrors Android 1.1 `fillGamesPanel` exactly — first open
+  asks HDMI 1 or 2 (pref key `games_hdmi`, values `"HDMI 1"`/`"HDMI 2"`),
+  then "Retro Games / Switch your TV to HDMI X / Press INPUT on your TV
+  remote, then choose HDMI X." + "Change HDMI port". The Android
+  "Choose a games app on this box" row is **omitted** — there are no
+  Android apps on the Samsung TV.
+
+## Games: can the TV switch HDMI by itself? — YES, probably (unverified on 4.0)
+
+This is the one real advantage over the Android box (which physically
+cannot switch the TV input):
+
+- **API exists**: `tizen.tvwindow.setSource(source)` (since Tizen 2.3),
+  with the source list from `tizen.systeminfo.getPropertyValue('VIDEOSOURCE')`
+  (entries with `type === 'HDMI'`, `number` 1/2). Samsung's own PiP guide
+  shows exactly this pattern.
+  Sources: Samsung Developer, "TVWindow API" —
+  https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/tvwindow-api.html?device=htv
+  and "Managing PiP Windows" —
+  https://developer.samsung.com/smarttv/develop/guides/pip-picture-in-picture/managing-pip-windows.html
+- **Pattern that works in the wild**: `setSource()` + launch Samsung's TV
+  viewer (`tizen.application.launch('org.tizen.tv-viewer')`) so the input
+  fills the screen with Game Mode etc. Used by arn0-tv
+  (https://github.com/NelsonEU/arn0-tv — "tizen.systeminfo.getPropertyValue('VIDEOSOURCE')
+  lists the ports and tizen.tvwindow.setSource() changes the source
+  (privilege tv.window, public)") and Glass Home / kups-tizen-monitor
+  (https://github.com/kupara/kups-tizen-monitor — "switch the TV with
+  tizen.tvwindow.setSource, then open Samsung's TV viewer… Tested on a
+  2022 S95B (Tizen 6.5) with HDMI 4").
+- **Privilege**: `http://tizen.org/privilege/tv.window` is a **public**
+  privilege — no Partner certificate needed (plus public `systeminfo` and
+  `application.launch`). Apps2Samsung sideload is enough.
+- **Honest limit**: `setSource` is documented for the app's TV *window*
+  (PiP). Whether it flips the whole TV on a **2018 Tizen 4.0** set is
+  undocumented and **untested** — both confirming projects tested on
+  Tizen 6.5 (2022). One other launcher project (ferdj40,
+  https://github.com/ferdj40/samsung-tv-launcher) says "a web app cannot
+  choose an HDMI input directly" and used an external Raspberry Pi sending
+  `KEY_HDMI` over the TV's network remote protocol instead.
+- **Implemented as**: primary "▶ Switch to HDMI X now" button using the
+  `setSource` + TV-viewer pattern, with the Android INPUT-button
+  instruction kept as the visible fallback. **On-TV test decides** — if
+  the direct switch fails on the 2018 set, the fallback is what Bacem uses.
+
+## Tizen 4.0 limits found (with sources)
+
+- **Web engine is Chromium 56 (Jan 2017)** — 2018 models, Tizen 4.0.
+  MSE/EME are the July 2016 drafts; AVPlay HLS is limited to version 7
+  (no discontinuity handling, no alternative audio tracks, no in-band
+  subtitles/captions — limits inherited from older versions). No codec
+  switching limitations noted for SSAI.
+  Sources: Dolby OptiView, "Key Considerations When Reaching Samsung Tizen" —
+  https://optiview.dolby.com/resources/blog/playback/key-considerations-when-reaching-samsung-tizen/
+  and "Exhaustive List of Samsung Tizen's AVPlay Limitations" —
+  https://optiview.dolby.com/resources/blog/playback/going-big-screen-exhaustive-list-of-samsung-tizens-avplay-limitations/;
+  Samsung, "General Specifications" —
+  https://developer.samsung.com/smarttv/develop/specifications/general-specifications.html?device=signage
+- **App resolution is 1920×1080** (video up to 4K on 4K models). Legacy TV
+  SDKs target **ES5 JavaScript** — this prototype is ES5-only for that reason.
+- **Player**: AVPlay is the TV path (`webapis.avplay.open/prepareAsync/play`,
+  `setStreamingProperty("USER_AGENT", …)` for L'Equipe; load
+  `$WEBAPIS/webapis/webapis.js`). HTML5 `<video>` + hls.js is the desktop-preview
+  fallback only — the hls.js 1.x CDN build will not run on Chromium 56, so on
+  the TV it is AVPlay or nothing for HLS. Radio (MP3/ICY) plays as audio with
+  the Android radio screen (initials circle + equalizer + OK pause/resume).
+- **YouTube cannot be embedded or routed like Android.** No Cobalt on a
+  Samsung TV (Cobalt is the Android build; TizenTube Cobalt is "Unsupported"
+  on Samsung Tizen). The Samsung equivalent is **TizenTube Old v2.5.0**,
+  already installed on this TV. YouTube live channels / podcasts / series
+  must hand off to it via `tizen.application.launch(appId)` — the app id is
+  **deliberately not guessed** in the code (`TIZENTUBE_APP_ID = null`, see
+  `js/app.js` `openYouTube`). Also: a YouTube iframe inside a Tizen app
+  fails with Error 153 (the app runs from `file://`, so YouTube gets no
+  valid Origin/Referer), and Samsung's own FAQ says iframes can only display
+  content — a click opens the web browser instead.
+  Sources: Samsung, "Specifications and Feature Support Q&A" —
+  https://developer.samsung.com/smarttv/develop/faq/specifications-and-feature-support.html;
+  Apps2Samsung issue #215 (YouTube Error 153) —
+  https://github.com/Apps2Samsung/Apps2Samsung/issues/215;
+  SmotUp compatibility table — https://smotup.com/compatibility/
+- **Remote keys**: arrows 37–40, Enter 13, Back **10009**, Play 415,
+  Pause 19, Stop 413, Play/Pause 10252. Media keys need registering
+  (`tizen.tvinputdevice.registerKey`, privilege `tv.inputdevice`).
+  Source: Samsung Developer, "Remote Control" —
+  http://developer.samsung.com/smarttv/develop/guides/user-interaction/remote-control.html?device=htv
+- **Sideload route**: Developer Mode (Apps → `1 2 3 4 5`, Host PC IP),
+  then Apps2Samsung signs the unsigned `.wgt` with a Samsung Partner
+  certificate for this TV's DUID (Samsung account sign-in once) and
+  installs it. A `.wgt` signed for another TV will not install
+  (author-certificate mismatch → delete and reinstall). USB install is
+  gone on 2017+ sets.
+  Sources: mdluex-iptv README — https://github.com/mdluex/mdluex-iptv;
+  kick-tv-2.0 README — https://github.com/janrydzewski/kick-tv-2.0
+- **What does NOT carry over from Android**: Android intents, `TvContract`
+  provider rows (Top picks / Continue watching harvesting), SmartTube,
+  Cobalt routing, `WRITE_SECURE_SETTINGS` grants, APK install, Kids
+  timer/lock (AccessibilityService — no equivalent in a web app).
+
+## What still needs Bacem's decision before packaging
+
+1. **YouTube handling** — confirm the TizenTube Old app id on the TV
+   (Apps2Samsung lists it) so live channels/podcasts/series open in it;
+   or accept the stock YouTube app / TV browser instead.
+3. **Top picks (Tubi)** — the anonymous-token HMAC handshake from
+   `Tubi.java` still needs porting to JS (WebCrypto) and a CORS/origin
+   check on the TV; until then Top picks shows the Movies live channels.
+4. **Text entry on the TV** — search uses `prompt()` in this preview;
+   on the TV it needs Samsung's on-screen keyboard wired in.
+   (The IPTV server/username/password fields are gone with My IPTV.)
+5. **HDMI direct switch** — on-TV test of the Games "Switch now" button
+   (see above). If it fails on Tizen 4.0, the INPUT-button fallback stays.
+6. **Packaging go-ahead** — `.wgt` build + Apps2Samsung install only
+   after he approves these previews.
+8. **0.3 — app IDs** — on the TV, `getAppsInfo()` returns the real
+   IDs, so nothing needs deciding unless an app fails to launch: then
+   Bacem reads the real ID from the Apps manager screen (it shows the
+   ID the TV reported) and reports it back. TizenTube's ID is the one
+   that also unblocks YouTube live/podcasts hand-off (item 1).
+9. **0.3 — Now Playing scope** — it only ever shows what this app
+   plays. Accept that, or drop the widget.
+10. **0.3 — packaging go-ahead** — `.wgt` 0.3.0 + Apps2Samsung install
+    only after he approves these previews. The 0.2 .wgt on disk is the
+    OLD 5-tile home — do not install it for the 0.3 home.
+
+11. **0.3 — tabs (added Nov 30, his call; design replaced same
+    day — see item 13)** — packaging go-ahead for the tabbed 0.3
+    home, same as item 10: `.wgt` 0.3.0 + Apps2Samsung install only
+    after he approves the tab previews (`home-03-tabs.png`,
+    `tabs-livetv-full.png`, `settings.png`, `wifi.png`). The
+    one-page-jump previews `tabs-livetv.png` / `tabs-games.png` are
+    stale.
+
+12. **0.3 — My IPTV removed (Nov 30, his call)** — tab, home row and
+    setup screen deleted; see the note under Scope. Packaging
+    go-ahead is still item 10/11 above, for the version without
+    My IPTV.
+
+14. **0.3 — Language EN / FR / AR (Nov 30, his call)** — full UI
+    translation (js/lang.js, 210+ keys), changed ONLY in Settings →
+    Language (no header pill, his call); Settings rows are now
+    Language / Widgets / Apps / Photos / Read Me + short About —
+    no Theme row and no Games row (both have their own tabs, his
+    calls).
+    Widgets settings live in Settings (Widgets row → Widgets
+    manager; the Home Manage pill is kept as a second route).
+    Read Me is a Settings row opening an 8-paragraph explainer in
+    the current language. Arabic is MSA for the UI; layout stays
+    LTR (D-pad Right still moves right in Arabic). Packaging
+    go-ahead is still item 10/11 above. Previews:
+    `language-fr.png`, `language-ar.png`, `settings-language.png`.
+
+15. **0.3 — Photos picker (Nov 30, his call)** — Settings →
+    Photos: 6 bundled background photos (original procedural art,
+    `img/bg-*.jpg`) + choose-from-files (`<input type=file>`,
+    works in the desktop preview, downscaled to 1280 wide JPEG)
+    + clear. Applies to Home at once under a dark overlay, theme
+    accent on top; saved in `cemba_bg` / `cemba_bg_data`. Honest
+    limit: the file picker is **untested on the TV** and may show
+    no picker — the bundled photos are the working route there.
+    Packaging go-ahead is still item 10/11 above. Previews:
+    `photos.png`, `home-photo.png`.
+
+13. **0.3 — tabs open full + Settings and Wi-Fi (Nov 30, his call)**
+    — the one-page-jump tab design is replaced: tabs open each
+    section full, like Android; Wi-Fi and Settings pills added to
+    the right of the tab bar (green/grey dot, no invented SSID;
+    Settings screen with Language / Widgets / Apps / Photos /
+    Read Me + short About — no Theme row, no Games row, no Box Care,
+    no power off/restart). Packaging go-ahead
+    is still item 10/11 above, for this version: previews
+    `home-03-tabs.png`, `tabs-livetv-full.png`, `settings.png`,
+    `wifi.png`. What still needs an on-TV answer: the Wi-Fi
+    "Open TV network settings" button finds Samsung's Settings app
+    by name at runtime — if the 2018 set does not list it that way,
+    the toast's manual path (Settings → General → Network) is the
+    fallback.
+
+## Themes
+
+All 41 themes from Android (`MainActivity.THEMES`, same order — picture
+themes first, then plain colours), accents verbatim from
+`Logic.java themeAccent()`:
+
+- Teams (7): Espérance `#FFD200`, Club Africain `#E30613`, Olympique de
+  Béja `#D50000`, Arsenal `#EF0107`, Paris Saint-Germain `#004170`,
+  Real Madrid `#FEBE10`, FC Barcelona `#A50044`
+- Mosques (4): Night Mosque, Sunset Mosque, Blue Night Mosque, Desert Mosque
+- Events (10): Eid, Ramadan, Mouled, Christmas, Halloween, Eid al-Adha,
+  Islamic New Year (`hijri` — Android has ONE entry by that name, there
+  is no separate "Hijri" theme), Ashura, Hajj, New Year
+- Kids (1): Kids — plus cartoons (4): Pokémon, Detective Conan, SpongeBob,
+  PAW Patrol
+- Colours (15): Gold (default), Classic, Ocean, Midnight, Crimson,
+  Emerald, Sunset, Violet, Sport, Forest, Royal, Coral, Vice Sunset,
+  Sky, Rose
+
+How it works: a 5th Home tile ("Themes") opens the picker (5-column
+grid, D-pad navigable). Tapping a theme applies it at once, like
+MorphTV/Android, and saves it in localStorage under the plain key
+`"theme"` — the same key as the Android preference. The saved theme is
+applied on load; an unknown/missing value falls back to Gold.
+Implementation is CSS variables (`--accent`, `--accent-bright`,
+`--accent-on`, `--bg1`, `--bg2`) set from `js/app.js applyTheme()`, so
+every screen (Home, Live TV, Top picks, Games) follows the theme:
+focus ring, tile icons, selected category, buttons and equaliser bars.
+
+Honest limit — **colour/gradient backgrounds only in this version**.
+Android's team/mosque themes have a hero picture each (bundled
+drawables: EST/CA crests, mosque photos) and those pictures are not
+available to this prototype, and no copyrighted team photos were
+downloaded. Each theme here gets a dark tinted gradient background
+derived from its colours instead (e.g. Espérance dark red-gold,
+Africain dark red). Two more details: Android's Gold accent is
+`#E8C874` (not the prototype's old `#FFD200`) — the default look is
+very slightly paler gold now. And a few accents are very dark
+(PSG `#004170`, Hijri `#283593`, Ashura `#37474F`), so the focus ring
+and selected rows use a brightened mix of the accent
+(`--accent-bright`) while swatches keep the exact colour — otherwise
+the focus would be invisible on the dark background.
+
+## Files
+
+- `index.html` — screens: scrolling Home + Widgets/Apps managers + Live TV + Top picks + Games + Themes + Settings + Wi-Fi + Read Me + Player
+- `css/style.css` — 1920×1080 TV styling, theme variables (`--accent`, `--bg1/--bg2`), 0.3 home rows / widget sizes / manager rows, tab-bar right pills + Wi-Fi dot + Settings/Wi-Fi screens
+- `js/data.js` — generated channel data (20 categories, 186 unique URLs) + `CEMBA_THEMES` (41 themes) + `CEMBA_WIDGET_DEFS` + `CEMBA_TIZEN_APPS` (preview fallback, IDs unverified)
+- `js/lang.js` — language strings: `CEMBA_STRINGS` (EN / FR / AR, 210+ keys), `CEMBA_LANGS`, `CEMBA_CAT_KEYS` (category-name map)
+- `img/` — bundled Home background photos (`bg-sunset.jpg`, `bg-night.jpg`, `bg-ocean.jpg`, `bg-desert.jpg`, `bg-forest.jpg`, `bg-city.jpg`), original procedural art, 40–100 KB each
+- `js/app.js` — ES5 app: D-pad nav, scrolling Home, tabs open each section full (`openTab`), Widgets/Apps managers + Move mode, Weather/Sun (Open-Meteo), TV app listing (`getAppsInfo`) + launch, Live TV, Top picks, Games/HDMI, Themes, Settings (Language / Widgets / Apps / Read Me) + Wi-Fi (runtime Settings-app discovery, no hard-coded ID), Read Me screen, language system (`t()`, `setLang()`, `applyLang()`, `cemba_lang`), player (AVPlay + HTML5/hls.js fallback)
+- `config.xml` — manifest, version 0.3.1 (public privileges only, incl. new `application.info` for the apps list)
+- `version.json` — latest version for the automatic update check (versionCode 2, versionName 0.3.1, .wgt release URL, notes)
+- `.gitignore` — `*.wgt` and `previews/` stay out of git
+- `previews/` — screenshots (see below)
+- `CembaHome-Tizen-0.3.wgt` — the 0.3.0 package (195 KB, sha256 `675f7e4a…29a4`). Superseded by 0.3.1 — install 0.3.1 instead.
+- `CembaHome-Tizen-0.3.1.wgt` — the 0.3.1 package (GitHub repo + automatic update check). See the GitHub section above for the sha256.
+- `CembaHome-Tizen-0.2.wgt` — the OLD 0.2 package (5-tile home). Do NOT install it.
+
+## Previews
+
+- `previews/home.png` — Home, 5 tiles, Gold (default)
+- `previews/livetv-tunisia.png` — Live TV, Tunisia category
+- `previews/livetv-all.png` — Live TV, All channels (107)
+- `previews/picks.png` — Top picks (Movies fallback)
+- `previews/games-picker.png` — Games, first open (HDMI 1 / 2 picker)
+- `previews/games-hdmi1.png` — Games, HDMI 1 saved (Switch now + Change port)
+- `previews/themes-picker.png` — Themes picker, Gold (41 cards, 5 across)
+- `previews/home-esperance.png` — Home in the Espérance theme
+- `previews/home-africain.png` — Home in the Club Africain theme
+- `previews/livetv-esperance.png` — Live TV, Tunisia, in the Espérance theme
+- `previews/themes-applied-esperance.png` — Picker after applying Espérance via D-pad
+- `previews/home-03-top.png` — 0.3 Home top: Widgets (live 2 °C weather) + Your apps
+- `previews/home-03-scrolled.png` — 0.3 Home scrolled: Live TV Tunisia, Top picks, Games, Themes (re-rendered after the My IPTV removal)
+- `previews/widgets-manager.png` — Widgets manager (ON/OFF, Size, ◀ ▶)
+- `previews/apps-manager.png` — Apps manager (ON/OFF, ◀ ▶, placeholder IDs labelled)
+- `previews/home-03-moved-widgets.png` — Home with Sun moved first (move proof)
+- `previews/home-03-moved-apps.png` — Home with Netflix moved first (move proof)
+- `previews/home-03-tabs.png` — Home with the tab bar + Wi-Fi (green dot) and Settings pills on the right, Home tab selected
+- `previews/tabs-livetv-full.png` — Live TV tab open FULL: the full guide, Live TV tab selected
+- `previews/settings.png` — Settings screen (Language / Widgets / Apps / Photos / Read Me + short About), Settings pill filled
+- `previews/wifi.png` — Wi-Fi screen ("Connected" status card + "Open TV network settings"), Wi-Fi pill filled
+- `previews/language-fr.png` — Home in French (tabs Accueil / TV en direct / Top choix / Jeux / Thèmes, widgets Météo / Soleil / Horloge / En cours de lecture)
+- `previews/language-ar.png` — Home in Arabic (الرئيسية / البث المباشر / أفضل الاختيارات / الألعاب / السمات), LTR layout, Arabic text
+- `previews/settings-language.png` — Settings in French (rows Langue / Widgets / Applis / À lire + short About line)
+- `previews/photos.png` — Photos picker (6 bundled photos + Choose from files / Clear rows)
+- `previews/home-photo.png` — Home with the Sunset background photo applied (gold accent intact)
+- `previews/home-update-banner.png` — Home with the gold "Update available — version 0.3.2" banner (mocked version.json in the D-pad test — 0.3.2 does not exist, it proves the check works)
+- `previews/settings-update.png` — Settings with the "Check for updates" row saying version 0.3.2 is available
+- `previews/settings-uptodate.png` — Settings after a manual check against the same version ("You are up to date — version 0.3.1")
+- `previews/tabs-livetv.png` — STALE (one-page-jump era): Live TV tab scrolled the same page to the Live TV row
+- `previews/tabs-games.png` — STALE (one-page-jump era): Games tab scrolled the same page to the Games row
+
+Rendered with headless Chromium at 1920×1080 from this folder.
+D-pad re-checked after theming: Right ×4 on Home reaches the Themes
+tile, Enter opens the picker, arrows move, Enter applies (localStorage
+`theme` = `esperance`, `--accent` = `#FFD200`), Back returns home with
+the theme kept.
