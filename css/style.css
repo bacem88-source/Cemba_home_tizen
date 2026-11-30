@@ -49,7 +49,6 @@ body {
 }
 .wifi-dot.on { background: #00C853; }
 #tabbar-right .tab.selected .wifi-dot { background: #00C853; }
-#tabbar-manage { display: flex; gap: 16px; }
 
 h1 { font-size: 56px; margin-bottom: 10px; }
 h2 { font-size: 40px; }
@@ -106,8 +105,9 @@ code { background: #262C4E; padding: 2px 8px; border-radius: 6px; font-size: 24p
 }
 .card .card-init {
   width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  font-size: 26px; font-weight: bold; margin-bottom: 14px; color: #fff;
+  font-size: 26px; font-weight: bold; margin-bottom: 14px; color: #fff; overflow: hidden;
 }
+.card .card-logo { width: 64px; height: 64px; object-fit: contain; border-radius: 50%; }
 .card .card-name { font-size: 27px; font-weight: bold; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card .card-sub { font-size: 21px; color: #AFB4C8; margin-top: 6px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card .card-badge {
@@ -137,8 +137,9 @@ code { background: #262C4E; padding: 2px 8px; border-radius: 6px; font-size: 24p
 }
 .pick .pick-art {
   height: 220px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
-  font-size: 56px; font-weight: bold; color: #fff; margin-bottom: 20px;
+  font-size: 56px; font-weight: bold; color: #fff; margin-bottom: 20px; overflow: hidden;
 }
+.pick .pick-logo { max-width: 100%; max-height: 100%; object-fit: contain; }
 .pick .pick-name { font-size: 28px; font-weight: bold; line-height: 1.3; }
 .pick .pick-sub { font-size: 23px; color: #AFB4C8; margin-top: 10px; line-height: 1.4; }
 .picks-info { margin-top: 34px; font-size: 24px; color: #AFB4C8; line-height: 1.5; max-width: 1500px; }
@@ -151,6 +152,12 @@ code { background: #262C4E; padding: 2px 8px; border-radius: 6px; font-size: 24p
 
 /* ---- Player ---- */
 #screen-player { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; padding: 0; z-index: 10; }
+/* AVPlay draws video in a layer BEHIND the web page: while it plays,
+ * body.avplay makes the page transparent so the picture shows through
+ * (opaque page = audio only, black screen — 0.3.3 bug). The player bar
+ * and status keep their own backgrounds; the radio panel stays opaque. */
+body.avplay, body.avplay #app, body.avplay #screen-player, body.avplay #video { background: transparent !important; }
+body.avplay #video { display: none !important; }
 #player-wrap { position: relative; width: 100%; height: 100%; }
 #video { width: 100%; height: 100%; background: #000; }
 #player-bar {
@@ -164,7 +171,8 @@ code { background: #262C4E; padding: 2px 8px; border-radius: 6px; font-size: 24p
   font-size: 36px; color: #fff; text-shadow: 0 2px 12px #000;
 }
 #radio-panel { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--bg1); }
-#radio-logo { width: 220px; height: 220px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 72px; font-weight: bold; }
+#radio-logo { width: 220px; height: 220px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 72px; font-weight: bold; overflow: hidden; }
+.radio-logo-img { width: 220px; height: 220px; object-fit: contain; border-radius: 50%; }
 #radio-name { font-size: 44px; font-weight: bold; margin-top: 36px; }
 .eq { display: flex; gap: 10px; align-items: flex-end; height: 90px; margin-top: 40px; }
 .eq span { width: 18px; background: var(--accent-bright); animation: eq 0.9s ease-in-out infinite alternate; }
@@ -195,13 +203,14 @@ code { background: #262C4E; padding: 2px 8px; border-radius: 6px; font-size: 24p
 /* ---- Themes picker ---- */
 .theme-grid { display: flex; flex-wrap: wrap; gap: 22px; align-content: flex-start; overflow: hidden; }
 .theme-card {
-  width: 318px; height: 196px; border-radius: 18px; padding: 22px;
+  width: 318px; height: 210px; border-radius: 18px; padding: 22px;
   background: #1A1F3E; border: 2px solid #2A3054; cursor: pointer; position: relative;
 }
 .theme-card .theme-swatch {
   width: 58px; height: 58px; border-radius: 50%; margin-bottom: 14px;
   border: 3px solid rgba(255,255,255,.35);
 }
+.theme-card .theme-photo { width: 100%; height: 96px; object-fit: cover; border-radius: 12px; margin-bottom: 12px; display: block; }
 .theme-card .theme-name { font-size: 27px; font-weight: bold; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .theme-card .theme-kind { font-size: 21px; color: #AFB4C8; margin-top: 6px; }
 .theme-card .theme-now {
@@ -231,9 +240,10 @@ code { background: #262C4E; padding: 2px 8px; border-radius: 6px; font-size: 24p
 
 /* Widgets: widths follow size — Small 300, Medium 430, Large 570 (px). */
 .widget {
-  border-radius: 18px; padding: 22px 24px; background: #1A1F3E; border: 2px solid #2A3054;
+  border-radius: 18px; padding: 22px 24px; background: transparent; border: 2px solid rgba(255,255,255,.22);
   cursor: pointer; flex-shrink: 0; height: 190px;
 }
+.widget .w-cap, .widget .w-big, .widget .w-line, .widget .w-small-line { text-shadow: 0 2px 10px rgba(0,0,0,.85); }
 .widget.w-small { width: 300px; }
 .widget.w-medium { width: 430px; }
 .widget.w-large { width: 570px; }
@@ -243,17 +253,22 @@ code { background: #262C4E; padding: 2px 8px; border-radius: 6px; font-size: 24p
 .widget .w-small-line { font-size: 21px; color: #AFB4C8; margin-top: 6px; }
 .widget.w-large .w-big { font-size: 64px; }
 
-/* Your apps row */
+/* Your apps row — circles like Android Cemba Home: the tile IS the
+ * circle (brand colour + initials inside, no invented logos), name
+ * underneath. Focus ring is a circle shadow, not the square outline. */
 .appcard {
-  width: 250px; height: 190px; border-radius: 18px; padding: 20px 22px;
-  background: #1A1F3E; border: 2px solid #2A3054; cursor: pointer; flex-shrink: 0;
+  width: 200px; border-radius: 18px; padding: 10px 8px;
+  background: transparent; border: none; cursor: pointer; flex-shrink: 0; text-align: center;
 }
 .appcard .app-init {
-  width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  font-size: 26px; font-weight: bold; color: #fff; margin-bottom: 14px;
+  width: 150px; height: 150px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 44px; font-weight: bold; color: #fff; margin: 0 auto 14px;
+  border: 3px solid rgba(255,255,255,.25);
 }
-.appcard .app-name { font-size: 27px; font-weight: bold; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.appcard .app-sub { font-size: 21px; color: #AFB4C8; margin-top: 6px; line-height: 1.3; }
+.appcard .app-name { font-size: 27px; font-weight: bold; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+.appcard .app-sub { font-size: 21px; color: #AFB4C8; margin-top: 6px; line-height: 1.3; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+.appcard.focused { outline: none; box-shadow: none; transform: none; }
+.appcard.focused .app-init { box-shadow: 0 0 0 5px var(--accent-bright), 0 12px 40px rgba(0,0,0,.55); }
 .appcard.unverified { opacity: 0.75; }
 .appcard.unverified .app-sub { color: #FFB74D; }
 
@@ -290,6 +305,7 @@ code { background: #262C4E; padding: 2px 8px; border-radius: 6px; font-size: 24p
 .wifi-status-card .wifi-sub { font-size: 24px; color: #AFB4C8; margin-top: 6px; line-height: 1.45; }
 
 /* ---- Managers (Widgets / Apps) ---- */
+.mgr-add-title { font-size: 30px; font-weight: bold; margin: 34px 0 8px; }
 .mgr-rows { width: 1500px; }
 .mgr-row {
   display: flex; justify-content: space-between; align-items: center; gap: 18px;

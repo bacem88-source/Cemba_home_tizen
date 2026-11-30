@@ -1,4 +1,4 @@
-/* Cemba Home — Tizen prototype 0.3.3 (0.3.2 + install-[118] package-ID fix:
+/* Cemba Home — Tizen prototype 0.3.4 (0.3.3 + replicate-Android: AVPlay video, logos, full tabs, theme photos, widget settings under Settings, circles, apps add/organise):
  * package CembaHM001 / id CembaHM001.CembaHome — the reverse-DNS ID was
  * invalid for .wgt; the minimal test .wgt with the same package installed
  * on the UN43NU6900. See config.xml.)
@@ -96,7 +96,6 @@
     var nodes = document.querySelectorAll("[data-i18n]"), i;
     for (i = 0; i < nodes.length; i++) nodes[i].textContent = t(nodes[i].getAttribute("data-i18n"));
     var wl = $("wifi-label"); if (wl) wl.textContent = t("wifi");
-    var mp = $("pill-move"); if (mp) mp.textContent = t(state.moveMode ? "move_on" : "move_off");
     if (state.update) showUpdateBanner(); /* re-translate the banner with the new language */
   }
   function setLang(code, silent) {
@@ -165,6 +164,8 @@
   function saveTheme(key) {
     try { localStorage.setItem("theme", key); } catch (e) {}
     applyTheme(key);
+    store("bg_mode", "theme");
+    applyBackground();
   }
 
   /* ---------- Automatic updates from GitHub (0.3.1) ----------
@@ -182,8 +183,8 @@
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 4; /* 0.3.2 was 3, 0.3.3 is 4 — bump on every release */
-  var APP_VERSION_NAME = "0.3.3";
+  var APP_VERSION_CODE = 5; /* 0.3.3 was 4, 0.3.4 is 5 — bump on every release */
+  var APP_VERSION_NAME = "0.3.4";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -262,8 +263,21 @@
     var i; for (i = 0; i < CEMBA_BG_PHOTOS.length; i++) if (CEMBA_BG_PHOTOS[i].id === b.id) return CEMBA_BG_PHOTOS[i].file;
     return null;
   }
+  function themePhotoUrl() {
+    /* Android setBaseWallpaper: a theme with its own picture shows that
+     * picture statically while the theme is active; the wallpaper /
+     * Photos-picker photo stands aside. Every Tizen theme now has one. */
+    var th = themeByKey(themeKey());
+    return (th && th.photo) ? th.photo : null;
+  }
   function applyBackground() {
-    var u = bgUrl(), st = document.body.style;
+    /* Last explicit choice wins: picking a theme shows its photo;
+     * picking a photo in Settings → Photos shows that photo instead.
+     * Either falls back to the other when it has nothing to show. */
+    var mode = read("bg_mode", "theme"), u;
+    if (mode === "photo") u = bgUrl() || themePhotoUrl();
+    else u = themePhotoUrl() || bgUrl();
+    var st = document.body.style;
     if (u) {
       st.backgroundImage = 'linear-gradient(rgba(10,12,30,0.55), rgba(10,12,30,0.72)), url("' + u + '")';
       st.backgroundSize = "cover";
@@ -272,9 +286,9 @@
       st.backgroundImage = ""; st.backgroundSize = ""; st.backgroundPosition = "";
     }
   }
-  function saveBg(choice) { saveJson("cemba_bg", choice); applyBackground(); }
+  function saveBg(choice) { saveJson("cemba_bg", choice); store("bg_mode", "photo"); applyBackground(); }
   function clearBg() {
-    try { localStorage.removeItem("cemba_bg"); localStorage.removeItem("cemba_bg_data"); } catch (e) {}
+    try { localStorage.removeItem("cemba_bg"); localStorage.removeItem("cemba_bg_data"); localStorage.removeItem("cemba_bg_mode"); } catch (e) {}
     applyBackground();
   }
   function onPhotoFile(file) {
@@ -314,7 +328,7 @@
     var t = $("toast"); t.textContent = msg; t.className = "";
     setTimeout(function () { t.className = "hidden"; }, ms || 4500);
   }
-  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; if (cls && cls.indexOf("focusable") >= 0) e.tabIndex = -1; return e; }
 
   /* ---------- focus engine (D-pad) ---------- */
   function focusables() {
@@ -323,7 +337,7 @@
      * Content nodes come from the current screen only. */
     var out = [], i, nodes;
     if (state.screen !== "player") {
-      nodes = document.querySelectorAll("#tabbar .tab, #tabbar-manage .pill");
+      nodes = document.querySelectorAll("#tabbar .tab");
       for (i = 0; i < nodes.length; i++) if (nodes[i].offsetParent !== null) out.push(nodes[i]);
     }
     var sec = $("screen-" + state.screen);
@@ -358,6 +372,13 @@
     }
   }
   function focused() {
+    /* Native DOM focus and the .focused ring must agree: on the TV the
+     * browser's own spatial navigation starts from document.activeElement,
+     * so if it ever drifts from the ring, trust the element that actually
+     * has native focus when it is one of our focusables. */
+    var ae = null;
+    try { ae = document.activeElement; } catch (e) {}
+    if (ae && ae.classList && ae.classList.contains("focusable") && ae.classList.contains("focused")) return ae;
     var list = focusables(), i;
     for (i = 0; i < list.length; i++) if (list[i].classList.contains("focused")) return list[i];
     return list[0] || null;
@@ -487,9 +508,6 @@
       else if (rowId === "games") wrap.appendChild(renderHomeGamesRow(ri));
       else if (rowId === "themes") wrap.appendChild(renderHomeThemesRow(ri));
     }
-    var pill = $("pill-move");
-    pill.textContent = t(state.moveMode ? "move_on" : "move_off");
-    pill.className = "pill focusable" + (state.moveMode ? " on" : "");
   }
   function homeRowEl(title, hint, rowId) {
     var row = el("div", "hrow");
@@ -532,13 +550,29 @@
     if (!built.items.childNodes.length) built.items.appendChild(el("div", "sub-dim", t("no_apps")));
     return built.row;
   }
+  function logoInit(ch) {
+    /* Channel logo (Android drawables, img/logos/) when the channel has
+     * one; coloured initials otherwise. The <img> hides itself on error
+     * so a missing file falls back to the initials, never a broken card. */
+    var init = el("div", "card-init"); init.style.background = ch.color;
+    if (ch.logo) {
+      var img = document.createElement("img");
+      img.className = "card-logo"; img.src = ch.logo; img.alt = "";
+      img.onerror = function () { this.style.display = "none"; var t2 = this.parentNode.querySelector(".card-init-text"); if (t2) t2.style.display = ""; };
+      init.appendChild(img);
+      var tx = el("span", "card-init-text", ch.init); tx.style.display = "none";
+      init.appendChild(tx);
+    } else {
+      init.appendChild(el("span", "card-init-text", ch.init));
+    }
+    return init;
+  }
   function homeChannelCard(ch, ri, ci) {
     var badge = badgeFor(ch);
     var card = el("div", "card focusable");
     card.setAttribute("data-row", String(ri)); card.setAttribute("data-col", String(ci));
     card.setAttribute("data-play", JSON.stringify(ch));
-    var init = el("div", "card-init", ch.init); init.style.background = ch.color;
-    card.appendChild(init);
+    card.appendChild(logoInit(ch));
     card.appendChild(el("div", "card-name", ch.name));
     card.appendChild(el("div", "card-sub", ch.sub));
     card.appendChild(el("div", "card-badge " + badge[1], badge[0]));
@@ -642,8 +676,14 @@
       card = el("div", "theme-card focusable");
       card.setAttribute("data-row", String(Math.floor(i / 5))); card.setAttribute("data-col", String(i % 5)); /* 5 across: 5x318 + 4x22 = 1678 < 1808 content width */
       card.setAttribute("data-theme", th.key);
-      sw = el("div", "theme-swatch"); sw.style.background = th.accent;
-      card.appendChild(sw);
+      if (th.photo) {
+        var timg = document.createElement("img");
+        timg.className = "theme-photo"; timg.src = th.photo; timg.alt = "";
+        card.appendChild(timg);
+      } else {
+        sw = el("div", "theme-swatch"); sw.style.background = th.accent;
+        card.appendChild(sw);
+      }
       card.appendChild(el("div", "theme-name", th.name));
       card.appendChild(el("div", "theme-kind", themeKind(th, i)));
       if (th.key === themeKey()) card.appendChild(el("div", "theme-now", "NOW"));
@@ -695,8 +735,7 @@
       card = el("div", "card focusable");
       card.setAttribute("data-row", String(Math.floor(i / 4))); card.setAttribute("data-col", String(1 + (i % 4)));
       card.setAttribute("data-play", JSON.stringify(chs[i]));
-      init = el("div", "card-init", chs[i].init); init.style.background = chs[i].color;
-      card.appendChild(init);
+      card.appendChild(logoInit(chs[i]));
       card.appendChild(el("div", "card-name", chs[i].name));
       card.appendChild(el("div", "card-sub", chs[i].sub));
       card.appendChild(el("div", "card-badge " + badge[1], badge[0]));
@@ -742,7 +781,17 @@
         var p = el("div", "pick focusable");
         p.setAttribute("data-row", "0"); p.setAttribute("data-col", String(i));
         p.setAttribute("data-play", JSON.stringify(movies[i]));
-        var art = el("div", "pick-art", movies[i].init); art.style.background = movies[i].color;
+        var art = el("div", "pick-art"); art.style.background = movies[i].color;
+        if (movies[i].logo) {
+          var pimg = document.createElement("img");
+          pimg.className = "pick-logo"; pimg.src = movies[i].logo; pimg.alt = "";
+          pimg.onerror = function () { this.style.display = "none"; var t3 = this.parentNode.querySelector(".pick-art-text"); if (t3) t3.style.display = ""; };
+          art.appendChild(pimg);
+          var ptx = el("span", "pick-art-text", movies[i].init); ptx.style.display = "none";
+          art.appendChild(ptx);
+        } else {
+          art.appendChild(el("span", "pick-art-text", movies[i].init));
+        }
         p.appendChild(art);
         p.appendChild(el("div", "pick-name", movies[i].name));
         p.appendChild(el("div", "pick-sub", movies[i].sub));
@@ -788,6 +837,7 @@
       ch.addEventListener("click", function () { runAction("games:change", this); });
       rows2.appendChild(ch);
       $("games-fallback").textContent = t("games_fallback", { p: port });
+      var gbh = $("games-back-hint"); if (gbh) gbh.textContent = t("games_back_hint");
       $("games-direct-note").textContent = t("games_direct");
     }
   }
@@ -878,7 +928,8 @@
     rows.appendChild(settingsRow(t("photos_choose"), t("photos_choose_sub"), "photos:choose", 0));
     rows.appendChild(settingsRow(t("photos_clear"), t("photos_clear_sub"), "photos:clear", 1));
     var cur = bgChoice();
-    $("photos-current").textContent = cur
+    if (read("bg_mode", "theme") !== "photo" && themePhotoUrl()) $("photos-current").textContent = t("photos_theme_now");
+    else $("photos-current").textContent = cur
       ? (cur.type === "custom" ? t("photos_custom_now") : t("photos_bundled_now", { name: t("bg_" + cur.id) }))
       : t("photos_none");
     var grid = $("photos-grid"), i, ph, card, img;
@@ -979,7 +1030,17 @@
     $("radio-panel").classList.toggle("hidden", !isRadio);
     $("video").style.visibility = isRadio ? "hidden" : "visible";
     if (isRadio) {
-      var logo = $("radio-logo"); logo.textContent = ch.init; logo.style.background = ch.color;
+      var logo = $("radio-logo"); logo.innerHTML = ""; logo.style.background = ch.color;
+      if (ch.logo) {
+        var rimg = document.createElement("img");
+        rimg.className = "radio-logo-img"; rimg.src = ch.logo; rimg.alt = "";
+        rimg.onerror = function () { this.style.display = "none"; var t4 = this.parentNode.querySelector(".radio-logo-text"); if (t4) t4.style.display = ""; };
+        logo.appendChild(rimg);
+        var rtx = el("span", "radio-logo-text", ch.init); rtx.style.display = "none";
+        logo.appendChild(rtx);
+      } else {
+        logo.appendChild(el("span", "radio-logo-text", ch.init));
+      }
       $("radio-name").textContent = ch.name;
       $("radio-hint").textContent = t("radio_hint");
       document.querySelector(".eq").classList.remove("paused");
@@ -998,6 +1059,10 @@
      * limited to version 7, no discontinuity/alt-audio support. */
     try {
       if (typeof webapis !== "undefined" && webapis.avplay) {
+        /* AVPlay draws video in a layer BEHIND the web page: an opaque
+         * page shows black with audio only. Make the page transparent
+         * while AVPlay plays so the video shows through. */
+        document.body.classList.add("avplay");
         var av = webapis.avplay;
         try { av.stop(); } catch (e) {}
         av.open(url);
@@ -1010,6 +1075,9 @@
         return;
       }
     } catch (e) { /* fall through to HTML5 */ }
+    /* HTML5 / hls.js path (desktop preview): the <video> element shows
+     * the picture, so the page stays opaque. */
+    document.body.classList.remove("avplay");
     if (window.Hls && window.Hls.isSupported && window.Hls.isSupported() && url.indexOf(".m3u8") >= 0) {
       if (hls) { try { hls.destroy(); } catch (e) {} }
       hls = new Hls();
@@ -1036,6 +1104,7 @@
     $("player-status").style.display = "block";
   }
   function closePlayer() {
+    document.body.classList.remove("avplay");
     try { if (typeof webapis !== "undefined" && webapis.avplay) webapis.avplay.stop(); } catch (e) {}
     var v = $("video"); try { v.pause(); } catch (e) {} v.removeAttribute("src"); try { v.load(); } catch (e) {}
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
@@ -1086,14 +1155,6 @@
       for (ci = 0; ci < cards.length; ci++) if (cards[ci].getAttribute("data-action") === action) { setFocus(cards[ci]); break; }
       toast(t("photos_applied")); return;
     }
-    if (action === "home:move") {
-      state.moveMode = !state.moveMode;
-      renderHome();
-      toast(state.moveMode ? t("move_on_toast") : t("move_off_toast"));
-      return;
-    }
-    if (action === "mgr:widgets") { showScreen("widgets"); return; }
-    if (action === "mgr:apps") { showScreen("apps"); return; }
     if (action.indexOf("mgrw:") === 0) {
       /* Actions are mgrw:move:<dir>:<key> but mgrw:toggle:<key> and
        * mgrw:size:<key> — the key is segment 3 for move, 2 otherwise. */
@@ -1110,6 +1171,44 @@
       var afocus = focused(), ar = afocus ? afocus.getAttribute("data-row") : "0", ac = afocus ? afocus.getAttribute("data-col") : "0";
       if (ap[1] === "move") { aprefs.order = moveInOrder(aprefs.order.slice(), aname, parseInt(ap[2], 10)); saveJson("cemba_apps", aprefs); renderMgrApps(); }
       else if (ap[1] === "toggle") { aprefs.items[aname] = aprefs.items[aname] || { on: true }; aprefs.items[aname].on = !aprefs.items[aname].on; saveJson("cemba_apps", aprefs); renderMgrApps(); }
+      else if (ap[1] === "add") {
+        var cand = null, ci2;
+        for (ci2 = 0; ci2 < CEMBA_ADDABLE_APPS.length; ci2++) if (CEMBA_ADDABLE_APPS[ci2].name === aname) cand = CEMBA_ADDABLE_APPS[ci2];
+        if (cand) {
+          if (!aprefs.custom) aprefs.custom = {};
+          aprefs.custom[cand.name] = { name: cand.name, id: cand.id, alt: cand.alt || null, init: cand.init, color: cand.color, verified: false, custom: true };
+          if (aprefs.order.indexOf(cand.name) < 0) aprefs.order.push(cand.name);
+          aprefs.items[cand.name] = { on: true };
+          saveJson("cemba_apps", aprefs); renderMgrApps();
+          toast(t("app_added", { name: cand.name }));
+        }
+      }
+      else if (action === "mgra:add-custom") {
+        var cname = window.prompt(t("app_custom_name_prompt"), "");
+        if (cname === null) return;
+        cname = cname.replace(/^\s+|\s+$/g, "");
+        if (!cname) { toast(t("app_custom_noname")); return; }
+        if (aprefs.order.indexOf(cname) >= 0) { toast(t("app_exists", { name: cname })); return; }
+        var cid = window.prompt(t("app_custom_id_prompt", { name: cname }), "");
+        if (cid === null) return;
+        cid = cid.replace(/^\s+|\s+$/g, "");
+        if (!cid) { toast(t("app_custom_noid")); return; }
+        if (!aprefs.custom) aprefs.custom = {};
+        aprefs.custom[cname] = { name: cname, id: cid, alt: null, init: cname.substring(0, 2).toUpperCase(), color: "#1565C0", verified: false, custom: true };
+        if (aprefs.order.indexOf(cname) < 0) aprefs.order.push(cname);
+        aprefs.items[cname] = { on: true };
+        saveJson("cemba_apps", aprefs); renderMgrApps();
+        toast(t("app_added", { name: cname }));
+      }
+      else if (ap[1] === "remove") {
+        if (aprefs.custom && aprefs.custom[aname]) {
+          delete aprefs.custom[aname];
+          aprefs.order = aprefs.order.filter(function (n) { return n !== aname; });
+          delete aprefs.items[aname];
+          saveJson("cemba_apps", aprefs); renderMgrApps();
+          toast(t("app_removed", { name: aname }));
+        }
+      }
       refocusMgr(ar, ac);
       return;
     }
@@ -1158,9 +1257,18 @@
   }
   function appPrefs() {
     var p = loadJson("cemba_apps", null), names = [], items = {}, i;
-    if (p && p.order && p.items) return p;
+    if (p && p.order && p.items) { if (!p.custom) p.custom = {}; return p; }
     for (i = 0; i < CEMBA_TIZEN_APPS.length; i++) { names.push(CEMBA_TIZEN_APPS[i].name); items[CEMBA_TIZEN_APPS[i].name] = { on: true }; }
-    return { order: names, items: items };
+    return { order: names, items: items, custom: {} };
+  }
+  /* All apps the row/manager can show: the TV's runtime list (when the
+   * privilege existed) or the curated fallback, PLUS the user's own
+   * added apps, stored under cemba_apps.custom. Built-ins are never
+   * removed — only hidden; added apps can be removed again. */
+  function allApps() {
+    var src = (state.tvApps || CEMBA_TIZEN_APPS).slice(), prefs = appPrefs(), n;
+    if (prefs.custom) for (n in prefs.custom) src.push(prefs.custom[n]);
+    return src;
   }
   function sizeName(s) { return s === 0 ? t("size_small") : s === 2 ? t("size_large") : t("size_medium"); }
   function sizeClass(s) { return s === 0 ? "w-small" : s === 2 ? "w-large" : "w-medium"; }
@@ -1263,7 +1371,7 @@
    * instead. Launch still works via tizen.application.launch, which IS
    * accepted. The row is never empty because of this. */
   function visibleApps() {
-    var prefs = appPrefs(), src = state.tvApps || CEMBA_TIZEN_APPS, out = [], i, a;
+    var prefs = appPrefs(), src = allApps(), out = [], i, a;
     if (state.appOrderOverride) prefs = { order: state.appOrderOverride, items: prefs.items };
     var byName = {};
     for (i = 0; i < src.length; i++) byName[src[i].name] = src[i];
@@ -1345,10 +1453,10 @@
     }
   }
   function renderMgrApps() {
-    var wrap = $("mgr-apps-rows"), prefs = appPrefs(), src = state.tvApps || CEMBA_TIZEN_APPS, i, a, item, row, name, byName = {};
+    var wrap = $("mgr-apps-rows"), prefs = appPrefs(), src = allApps(), i, a, item, row, name, byName = {}, ri = 0;
     for (i = 0; i < src.length; i++) byName[src[i].name] = src[i];
     wrap.innerHTML = "";
-    for (i = 0; i < prefs.order.length; i++) {
+    for (i = 0; i < prefs.order.length; i++, ri++) {
       a = byName[prefs.order[i]]; if (!a) continue;
       item = prefs.items[a.name] || { on: true };
       row = el("div", "mgr-row" + (item.on ? "" : " off"));
@@ -1356,11 +1464,42 @@
       name.appendChild(el("div", "mgr-title", a.name));
       name.appendChild(el("div", "mgr-sub", a.id ? (a.verified ? t("app_verified") : t("app_placeholder", { id: a.id })) : t("app_runtime")));
       row.appendChild(name);
-      row.appendChild(mgrButton("◀", "mgra:move:-1:" + a.name, i, 0));
-      row.appendChild(mgrButton(item.on ? t("on_label") : t("off_label"), "mgra:toggle:" + a.name, i, 1, true));
-      row.appendChild(mgrButton("▶", "mgra:move:1:" + a.name, i, 2));
+      row.appendChild(mgrButton("◀", "mgra:move:-1:" + a.name, ri, 0));
+      row.appendChild(mgrButton(item.on ? t("on_label") : t("off_label"), "mgra:toggle:" + a.name, ri, 1, true));
+      row.appendChild(mgrButton("▶", "mgra:move:1:" + a.name, ri, 2));
+      if (prefs.custom && prefs.custom[a.name]) row.appendChild(mgrButton("✕", "mgra:remove:" + a.name, ri, 3));
       wrap.appendChild(row);
     }
+    /* Add an app — like Android Cemba Home, where he adds the apps he
+     * wants and organises them. Two ways: pick a common Samsung TV app
+     * (IDs from the published homebridge list, marked unverified — IDs
+     * vary by TV year, so a wrong one simply fails to launch), or add
+     * a custom app by name + app ID (read the real ID in Apps2Samsung
+     * on his phone). Added apps persist in cemba_apps.custom. */
+    var addTitle = el("div", "mgr-add-title", t("apps_add_title"));
+    wrap.appendChild(addTitle);
+    wrap.appendChild(el("div", "sub-dim", t("apps_add_hint")));
+    var cands = CEMBA_ADDABLE_APPS, ci, cand;
+    for (ci = 0; ci < cands.length; ci++) {
+      cand = cands[ci];
+      if (prefs.order.indexOf(cand.name) >= 0) continue;
+      ri++;
+      row = el("div", "mgr-row");
+      name = el("div", "mgr-name");
+      name.appendChild(el("div", "mgr-title", cand.name));
+      name.appendChild(el("div", "mgr-sub", t("app_placeholder", { id: cand.id })));
+      row.appendChild(name);
+      row.appendChild(mgrButton(t("add_label"), "mgra:add:" + cand.name, ri, 0, true));
+      wrap.appendChild(row);
+    }
+    ri++;
+    row = el("div", "mgr-row");
+    name = el("div", "mgr-name");
+    name.appendChild(el("div", "mgr-title", t("apps_custom_title")));
+    name.appendChild(el("div", "mgr-sub", t("apps_custom_hint")));
+    row.appendChild(name);
+    row.appendChild(mgrButton(t("add_label"), "mgra:add-custom", ri, 0, true));
+    wrap.appendChild(row);
   }
   function refocusMgr(ri, ci) {
     /* After a manager re-render, put focus back on the same cell. */
@@ -1374,34 +1513,17 @@
     var tmp = order[i]; order[i] = order[j]; order[j] = tmp;
     return order;
   }
-  function moveHomeItem(dir) {
-    /* Move mode on Home: Left/Right reorders the focused card inside
-     * its own row (widgets or apps only) instead of moving focus. */
-    var node = focused(); if (!node) return false;
-    var hrow = node.getAttribute("data-hrow"); if (!hrow) return false;
-    if (hrow === "widgets") {
-      var key = node.getAttribute("data-widget"); if (!key) return false;
-      var p = widgetPrefs(); p.order = moveInOrder(p.order.slice(), key, dir); saveJson("cemba_widgets", p);
-      renderHome();
-      var list = focusables(), i;
-      for (i = 0; i < list.length; i++) if (list[i].getAttribute("data-widget") === key) { setFocus(list[i]); break; }
-      return true;
-    }
-    if (hrow === "apps") {
-      var app = null; try { app = JSON.parse(node.getAttribute("data-app")); } catch (e) {}
-      if (!app) return false;
-      var pa = appPrefs(); pa.order = moveInOrder(pa.order.slice(), app.name, dir); saveJson("cemba_apps", pa);
-      renderHome();
-      var list2 = focusables(), j;
-      for (j = 0; j < list2.length; j++) { var a2 = null; try { a2 = JSON.parse(list2[j].getAttribute("data-app") || "null"); } catch (e2) {} if (a2 && a2.name === app.name) { setFocus(list2[j]); break; } }
-      return true;
-    }
-    return false;
-  }
-
   /* ---------- keys ---------- */
   function onKey(e) {
     var k = e.keyCode;
+    /* Capture phase + stopPropagation: on the TV the browser's own
+     * spatial navigation also moves DOM focus on arrow keys, alongside
+     * our handler — that is how "click Live TV" scrolled the home page
+     * down instead of opening the full guide. Our handler is
+     * authoritative: handled keys never reach native navigation. */
+    if (k === 37 || k === 38 || k === 39 || k === 40 || k === 13 || k === 10009 || k === 27 || k === 415 || k === 10252 || k === 19 || k === 413) {
+      e.preventDefault(); e.stopPropagation();
+    }
     /* TIZEN: register media keys once (needs tv.inputdevice privilege):
      * tizen.tvinputdevice.registerKey('MediaPlayPause') etc. Arrow keys
      * and Enter need no registration. */
@@ -1420,38 +1542,33 @@
      * which share the same row); Down or OK opens that section full;
      * Up does nothing. Down on the Home tab enters the page instead
      * (Manage pills first — the chain down into the widgets row). */
-    if (cur && cur.getAttribute("data-tab") !== null) {
+    /* --- Tab bar keys: a tab OPENS its section full, like Android.
+     * The Wi-Fi / Settings pills share the row (class .tab, data-action
+     * instead of data-tab): Down or OK runs their action, never a move
+     * down into the page. Down on the Home tab enters the page (widgets
+     * row first); Up from the top content row returns to the Home tab. */
+    if (cur && (cur.getAttribute("data-tab") !== null || (cur.getAttribute("data-action") && cur.getAttribute("data-row") === "-2"))) {
       var tabs = document.querySelectorAll("#tabbar .tab"), ti, tkey = cur.getAttribute("data-tab");
       for (ti = 0; ti < tabs.length; ti++) if (tabs[ti] === cur) break;
       if (k === 37) { if (ti > 0) setFocus(tabs[ti - 1]); e.preventDefault(); return; }
       if (k === 39) { if (ti < tabs.length - 1) setFocus(tabs[ti + 1]); e.preventDefault(); return; }
       if (k === 40 || k === 13) {
-        if (tkey === "home") { setFocus($("pill-mgr-widgets") || contentFocusables()[0] || null); }
-        else openTab(tkey);
+        if (tkey === "home") { setFocus(contentFocusables()[0] || null); }
+        else if (tkey) openTab(tkey);
+        else runAction(cur.getAttribute("data-action"), cur);
         e.preventDefault(); return;
       }
       if (k === 38) { e.preventDefault(); return; }
     }
-    /* --- Manage pills (row -1, under the tabs): Up goes to the Home
-     * tab, Down enters the widgets row. */
-    if (cur && cur.getAttribute("data-row") === "-1") {
-      if (k === 38) { setFocus(tabEl("home")); e.preventDefault(); return; }
-      if (k === 40 && state.screen === "home") {
-        var w0 = document.querySelector("#hrow-widgets .focusable");
-        if (w0) { setFocus(w0); e.preventDefault(); return; }
-      }
-    }
-    /* --- Up from the top content row of Home returns to the Manage
-     * pills; Up from there returns to the tabs. */
     if (cur && k === 38 && state.screen === "home" && cur.getAttribute("data-row") === "0") {
-      setFocus($("pill-mgr-widgets")); e.preventDefault(); return;
+      setFocus(tabEl("home")); e.preventDefault(); return;
     }
-    if (k === 37) { if (state.moveMode && state.screen === "home" && moveHomeItem(-1)) { e.preventDefault(); return; } move(-1, 0); e.preventDefault(); }
-    else if (k === 39) { if (state.moveMode && state.screen === "home" && moveHomeItem(1)) { e.preventDefault(); return; } move(1, 0); e.preventDefault(); }
+    if (k === 37) { move(-1, 0); e.preventDefault(); }
+    else if (k === 39) { move(1, 0); e.preventDefault(); }
     else if (k === 38) { move(0, -1); e.preventDefault(); }
     else if (k === 40) { move(0, 1); e.preventDefault(); }
-    else if (k === 13) { if (state.moveMode && state.screen === "home") { state.moveMode = false; renderHome(); toast(t("move_off_toast")); e.preventDefault(); return; } activate(focused()); e.preventDefault(); }
-    else if (k === 10009 || k === 27) { if (state.moveMode) { state.moveMode = false; renderHome(); toast(t("move_off_toast")); e.preventDefault(); return; } goBack(); e.preventDefault(); }
+    else if (k === 13) { activate(focused()); e.preventDefault(); }
+    else if (k === 10009 || k === 27) { goBack(); e.preventDefault(); }
     else if (k === 415 || k === 10252 || k === 19) { togglePlayPause(); e.preventDefault(); }
     else if (k === 413) { if (state.screen === "player") { closePlayer(); showScreen("livetv"); } e.preventDefault(); }
   }
@@ -1466,7 +1583,7 @@
   }
   function boot() {
     tickClock(); setInterval(tickClock, 30000);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true); /* capture: see onKey */
     /* Mouse/touch clicks on the sticky tab bar and Manage pills (D-pad
      * Enter uses onKey/activate() instead — both end up in the same
      * openTab/runAction). Tabs and pills live outside every .screen,
@@ -1478,8 +1595,6 @@
       if (this.getAttribute("data-tab") !== null) openTab(this.getAttribute("data-tab"));
       else if (this.getAttribute("data-action")) runAction(this.getAttribute("data-action"), this);
     });
-    var pills = document.querySelectorAll("#tabbar-manage .pill"), pi;
-    for (pi = 0; pi < pills.length; pi++) pills[pi].addEventListener("click", function () { runAction(this.getAttribute("data-action"), this); });
     /* Wi-Fi dot follows the real connection state (navigator.onLine),
      * in the header and on the Wi-Fi screen. */
     updateWifiDot();

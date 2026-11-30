@@ -20,7 +20,7 @@
 <div id="app">
   <header id="topbar">
     <div class="brand">CEMBA <span>HOME</span></div>
-    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.3 &middot; <span id="clock"></span></div>
+    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.4 &middot; <span id="clock"></span></div>
   </header>
 
   <!-- STICKY TAB BAR — like Android Cemba Home. A tab OPENS its section
@@ -28,8 +28,8 @@
        Top picks / Games / Themes = their full screens). The bar sits
        outside every .screen, so it stays visible on every screen.
        Wi-Fi and Settings sit on the RIGHT of the bar, after the tabs
-       with a gap — like Android (Nov 13). Manage / Move pills live in
-       the second row, also always visible. -->
+       with a gap — like Android (Nov 13). Widget / app settings live under Settings only — no Manage
+       or Move pills on Home (Nov 30, Bacem's call). -->
   <div id="tabbar-wrap">
     <nav id="tabbar">
       <div class="tab focusable selected" data-tab="home" data-row="-2" data-col="0" tabindex="0" data-i18n="tab_home">Home</div>
@@ -42,11 +42,6 @@
         <div class="tab focusable" id="pill-settings" data-action="settings" data-row="-2" data-col="6" tabindex="0" data-i18n="settings">Settings</div>
       </div>
     </nav>
-    <div id="tabbar-manage">
-      <div class="pill focusable" id="pill-mgr-widgets" data-action="mgr:widgets" data-row="-1" data-col="0" tabindex="0" data-i18n="mgr_widgets">Widgets &mdash; Manage</div>
-      <div class="pill focusable" id="pill-mgr-apps" data-action="mgr:apps" data-row="-1" data-col="1" tabindex="0" data-i18n="mgr_apps">Apps &mdash; Manage</div>
-      <div class="pill focusable" id="pill-move" data-action="home:move" data-row="-1" data-col="2" tabindex="0">Move: Off</div>
-    </div>
   </div>
 
   <!-- HOME — 0.3 Android-style scrolling home: widgets, Your apps,
@@ -62,7 +57,7 @@
     </div>
     <div id="update-banner" class="hidden"><div id="update-banner-title"></div><div id="update-banner-sub"></div></div>
     <div id="home-rows"></div>
-    <div class="hint" data-i18n="home_hint">Tabs: Left / Right to pick a tab, OK opens that section full &nbsp;&middot;&nbsp; Down into the section &nbsp;&middot;&nbsp; Up back to tabs &nbsp;&middot;&nbsp; Move: On, then Left / Right moves the focused card &nbsp;&middot;&nbsp; Back for home</div>
+    <div class="hint" data-i18n="home_hint">Tabs: Left / Right to pick a tab, OK opens that section full &nbsp;&middot;&nbsp; Down into the section &nbsp;&middot;&nbsp; Up back to tabs &nbsp;&middot;&nbsp; Back for home</div>
     <div class="note" data-i18n="home_note">YouTube live channels &amp; podcasts open in TizenTube on the TV. Free channels play inside this app.</div>
   </section>
 
@@ -124,6 +119,7 @@
       <div class="games-rows" id="games-main-rows"></div>
       <p class="sub-dim" id="games-fallback"></p>
       <p class="sub-dim" id="games-direct-note"></p>
+      <p class="sub-dim" id="games-back-hint"></p>
     </div>
     <div class="hint" data-i18n="games_hint">Up / Down to move &nbsp;&middot;&nbsp; OK to choose &nbsp;&middot;&nbsp; Back for home</div>
   </section>

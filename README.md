@@ -31,8 +31,8 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   (`.git`, user Bacem Sellami); the `.wgt` files and `previews/` are
   git-ignored — releases carry the `.wgt`, git carries the source.
 - **version.json** at the repo root carries the latest version, like
-  Android's: `{"versionCode":4,"versionName":"0.3.3","wgtUrl":"…/releases/download/v0.3.3/CembaHome-Tizen-0.3.3.wgt","notes":"…"}`.
-  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4 — bump the code on every
+  Android's: `{"versionCode":5,"versionName":"0.3.4","wgtUrl":"…/releases/download/v0.3.4/CembaHome-Tizen-0.3.4.wgt","notes":"…"}`.
+  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5 — bump the code on every
   release, or the app cannot tell a newer version apart.
 - **Automatic update check** (`js/app.js`, modelled on Android
   v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
@@ -44,7 +44,7 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   Settings row "Check for updates" says the version is available.
   **Settings → Check for updates** runs the same check on demand:
   "Checking for updates…" at once, then "You are up to date —
-  version 0.3.3", "Update available — version X", or "Could not
+  version 0.3.4", "Update available — version X", or "Could not
   check for updates" if the fetch fails. The newest version found
   is remembered (`cemba_update_known`) so the banner survives a
   restart until a check says up to date again. A failed check says
@@ -55,18 +55,129 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   the new version; Bacem installs the new `.wgt` with Apps2Samsung,
   like now. (Android downloads and installs its APK itself; Tizen
   has no equivalent for a sideloaded web app.)
-- **Release asset not published yet:** `version.json` already points
-  at `releases/download/v0.3.3/CembaHome-Tizen-0.3.3.wgt`, but no
-  GitHub release exists for it yet — the 0.3.3 `.wgt` is delivered
-  as a file for now. Publish a v0.3.3 release carrying that file and
-  the URL starts working. (v0.3.1's and v0.3.2's releases ARE published with their
-  `.wgt` assets, verified by download.)
+- **Releases:** v0.3.1, v0.3.2 and v0.3.3 are all published with their
+  `.wgt` assets, verified by download (v0.3.3: tag v0.3.3, Latest).
+  0.3.4's release is published separately (the parent does it in the
+  browser); until then `version.json` points at a URL that 404s.
 - **Binary assets:** the GitHub push carries text files only
   (the connector that pushes to GitHub accepts UTF-8 text, not
-  binary), so `icon.png` and `img/bg-*.jpg` are NOT in the GitHub
-  repo — they are in the local git history and in the packaged
-  `.wgt`. Anyone cloning the repo to build their own `.wgt` needs
-  those 7 files back in place.
+  binary), so `icon.png`, `img/bg-*.jpg`, `img/logos/*.png` (125
+  channel logos) and `img/theme-bg/*.jpg` (41 theme photos) are NOT
+  in the GitHub repo — they are in the local git history and in the
+  packaged `.wgt`. Anyone cloning the repo to build their own
+  `.wgt` needs those files back in place (7 bg photos + 125 logos
+  + 41 theme photos).
+
+## 0.3.4 — replicate Android (2026-11-30)
+
+Bacem, on the installed 0.3.3: "We are replicating the cemba home
+android" / "Why we went back from 0 like we forgot what we have" —
+the Tizen port had dropped Android features. One build, all eight:
+
+1. **AVPlay black video FIXED.** Live TV played audio over black:
+   AVPlay draws video in a hardware layer BEHIND the web page and
+   the page was opaque (body gradient, `#screen-player #000`,
+   `#video #000`). While AVPlay plays, `body.avplay` makes body,
+   `#app`, `#screen-player` and `#video` transparent and hides the
+   unused `<video>` element (`!important`, beats inline styles);
+   the player bar / title / status keep their own backgrounds.
+   The class is removed on `closePlayer()` and on the HTML5/hls.js
+   fallback path. Radio keeps its opaque panel. Verified in
+   preview with a stubbed `webapis.avplay` (class on, `<video>`
+   hidden; Back removes the class) — the real proof is still
+   Bacem playing a channel on the TV.
+2. **Channel logos, on the page AND in the tabs, like Android.**
+   350 `logo` fields injected into `js/data.js` (matched by URL
+   against Android's `lg_*` drawables — never invented): **125
+   distinct logo PNGs** copied to `img/logos/` (~5.2 MB); 59
+   entries have no Android drawable and keep coloured initials.
+   Logos render as `<img>` in all three card sites — Home Live TV
+   / Top picks rows, the full Live TV grid (99 of 107 "All" cards
+   have a logo), Top picks fallback `.pick` cards — plus the radio
+   panel where a matching `lg_` file exists (e.g. Mosaique FM).
+   `onerror` falls back to initials; the first 30 logo URLs were
+   fetched and all loaded. The `.wgt` grows to ~11 MB.
+3. **Live TV tab opens a FULL screen like Android.** The cause:
+   the tab bar focusables had NO `tabindex`, so `setFocus()`'s
+   `node.focus()` was a no-op and native `document.activeElement`
+   stayed stuck on the tab bar while the `.focused` class moved —
+   and the TV's native spatial navigation moved DOM focus on arrow
+   keys alongside our keydown handler. Fix: every focusable gets
+   `tabIndex = -1` in `el()`; `focused()` prefers
+   `document.activeElement` when it is a focusable with the ring;
+   `onKey` now runs in the **capture phase** with
+   `preventDefault()` + `stopPropagation()` on the nav keys, so the
+   TV cannot move native focus underneath us; the tab branch also
+   handles the Wi-Fi/Settings pills (data-row -2) and Down on the
+   Home tab goes to the first content focusable. Verified with a
+   **keyboard-only** D-pad test in headless Chromium (no mouse
+   clicks on tabs — that is how this slipped through): boot →
+   Right → Live TV tab → OK and Down both open the full guide,
+   Down inside the guide stays in the guide, Back returns Home,
+   Top picks / Games / Themes tabs open full too. 34 checks, all
+   pass, zero page errors.
+4. **Themes have PHOTOS like Android.** 41 `photo` fields in
+   `CEMBA_THEMES` (heroes for the 15 team/mosque/cartoon themes,
+   `bg_<key>_1.jpg` for the other 26 — the exact photos Android's
+   `themeBg()` uses, copied from the Android drawables to
+   `img/theme-bg/`, ~5.7 MB). The photo renders as the Home
+   background under the dark overlay when that theme is active,
+   falling back to the colour gradient for themes with no photo.
+   The picker shows a photo thumbnail on every card (41 of 41).
+   Background choice: the last explicit choice wins — picking a
+   theme applies its photo; picking a photo in Settings → Photos
+   overrides it afterwards (`localStorage cemba_bg_mode`).
+5. **Widget settings under Settings ONLY.** The Manage / Move
+   pills row (`#tabbar-manage`) is removed from the Home main page
+   entirely — no Widgets Manage, no Apps Manage, no Move pill on
+   Home. The widgets themselves (Weather, Sun, Clock, Now Playing)
+   stay on Home. Their settings stay in Settings → Widgets and
+   Settings → Apps (move/size/toggle verified from Settings after
+   the pills were gone). Read Me and home hints updated (no Move
+   mention). The dead `moveMode` code is gone.
+6. **Games Back hint.** "After switching, press Back on the remote
+   to return to Cemba Home." — on the Games tab in EN/FR/AR.
+   Honest limit: Back-return depends on the TV viewer's app-stack
+   behaviour on Tizen 4.0 and is **untested until Bacem tries it
+   on the TV**; the app cannot intercept Back while it is
+   backgrounded on the HDMI input — there is no such API. If the
+   viewer launch fails, the toast now also says how to get back
+   (Home button → reopen Cemba Home from Apps).
+7. **Circular app tiles + transparent widgets.** Your-apps row is
+   circles like Android (150 px circle, brand colour + initials
+   inside, name below, circular focus ring) — no invented brand
+   logos, and `application.info` was NOT re-added (it was a [118]
+   suspect; the package ID was the proven cause, but the install
+   is not risked for this). Widget cards are transparent now, with
+   a text shadow so text stays readable over theme photos and the
+   Photos-picker background (verified on a colour theme and on a
+   photo background, EN and AR).
+8. **Apps list: add what he wants and organise it, like Android.**
+   Settings → Apps now has an "Add an app" section: pick from 12
+   common Samsung TV apps — Disney+ `3201901017640` (alt
+   `3202009021709`), Apple TV `3201807016597`, Samsung TV Plus
+   `3202405035480`, Pluto TV `3201808016802`, YouTube Kids
+   `3201611010983`, Tubi `3201504001965`, TikTok `3202008021577`,
+   Plex `3201512006963`, Twitch `3202203026841`, DAZN
+   `3201806016390`, Paramount+ `3201710014981` (alt
+   `3202110025305`), Max `3202301029760` — IDs from the published
+   homebridge-samsung-tizen applications list, all marked
+   **unverified** (that page warns IDs change per release and
+   differ by TV year; never presented as verified) — plus a custom
+   app by name + app ID (hint text says to read the real ID from
+   Apps2Samsung on his phone). Reorder, show/hide and remove
+   (✕ on custom apps) all work; added apps persist in the same
+   `cemba_apps` key and appear in the Your-apps row as circles.
+   Verified in preview: add Disney+, add a custom app, hide it,
+   reload (persists), remove it, un-hide — all persist after a
+   reload, zero page errors.
+
+- Version bump: config 0.3.4, `APP_VERSION_CODE` 5,
+  `version.json` versionCode 5 / versionName 0.3.4, About line
+  "Cemba Home — Tizen 0.3.4" (EN/FR/AR). Package ID unchanged
+  (`CembaHM001` / `CembaHM001.CembaHome`), icon unchanged.
+- Strings: 253 keys × EN/FR/AR, all equal (was 245; +8 for the
+  update check in 0.3.1, +13 for 0.3.4, −dead Move strings).
 
 ## 0.3.3 — install-[118] package-ID fix (2026-11-30)
 
