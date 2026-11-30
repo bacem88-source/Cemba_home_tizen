@@ -105,7 +105,7 @@ Bacem: "Still big for the tv" — 0.3.11 at 2.1 MB still did not fit his Samsung
 
 ### Size
 
-- `img/theme-bg/` 899,079 → ~244,000 bytes (-73%); `img/bg-*.jpg` 212,105 → 0. Expected `.wgt` ≈ 1.2 MB (was 2.1 MB).
+- `img/theme-bg/` 899,079 → 242,352 bytes (-73%); `img/bg-*.jpg` 212,105 → 0. **`.wgt` 1,400,152 bytes (~1.34 MB), down from 2,169,700 (~2.07 MB) — saved 769,548 bytes (-35%).**
 
 Verified in the headless harness (new `/tmp/tizen0312/verify0312.js`: Themes screen swatches vs kids photos, photo-less theme applies as gradient, Pokémon theme still shows its picture, Photos picker has no bundled grid, Kids entry + Kids themes intact, channel logos load, no deleted path requested): **checks pass, 0 page errors**.
 
