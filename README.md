@@ -32,7 +32,7 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   git-ignored — releases carry the `.wgt`, git carries the source.
 - **version.json** at the repo root carries the latest version, like
   Android's: `{"versionCode":10,"versionName":"0.3.9","wgtUrl":"…/releases/download/v0.3.9/CembaHome-Tizen-0.3.9.wgt","notes":"…"}`.
-  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10, 0.3.10 is 11 — bump the code on every
+  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10, 0.3.10 is 11, 0.3.11 is 12 — bump the code on every
   release, or the app cannot tell a newer version apart.
 - **Automatic update check** (`js/app.js`, modelled on Android
   v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
@@ -73,7 +73,7 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   for a sideloaded web app.)
 - **Releases:** v0.3.1 through v0.3.7 are all published with their
   `.wgt` assets, verified by download (v0.3.7: tag v0.3.7, Latest,
-  sha256 `03a1400b…8376`); v0.3.8 released (tag v0.3.8, .wgt 3.2 MB, sha256 `9e67e8e1…57c9a`, verified by download); v0.3.9 released (tag v0.3.9, .wgt 3.2 MB, sha256 `02d78648…be090`, verified by download); v0.3.10 built, release publishing.
+  sha256 `03a1400b…8376`); v0.3.8 released (tag v0.3.8, .wgt 3.2 MB, sha256 `9e67e8e1…57c9a`, verified by download); v0.3.9 released (tag v0.3.9, .wgt 3.2 MB, sha256 `02d78648…be090`, verified by download); v0.3.10 released (tag v0.3.10, .wgt 3.2 MB, sha256 `85d80d02…46b8`, verified by download).
 - **Binary assets:** the GitHub push carries text files only
   (the connector that pushes to GitHub accepts UTF-8 text, not
   binary), so `icon.png`, `img/bg-*.jpg`, `img/logos/*.png` (125
@@ -86,6 +86,25 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   (`icon.png`, 512×512) — the Android version has the Android mark
   at the bottom instead of the Tizen mark; the two icons are built
   from the same violet lion C.
+
+## 0.3.11 — Kids stays, theme + channel logos shrunk (built 2026-11-30, versionCode 12)
+
+Bacem: "It's getting big .. i don't have space on tv" — then "Remove the kids profile for now / I think that was the reason", then "So put it back" + "get less theme and logo size". The 0.3.11 Kids-removal build was cancelled mid-work and its edits reverted; **Kids stays** (0.3.10 as built). The size fix is the images, not Kids: Kids only added ~0.1 MB (the 9 calendar pictures are 36 KB total, the Kids code ~100 KB). The 0.3.10 `.wgt` was 3,337,064 bytes: theme photos 1.6 MB + channel logos 1.2 MB + js 0.4 MB + app logos 0.2 MB + bundled bg photos 0.3 MB. The TV needs the full new package free on top of the old one during install, and the 2018 Samsung is tight on storage.
+
+### What changed (images only — no code, no strings, no features removed)
+
+- **Theme photos `img/theme-bg/` (26 files): 1,586,246 → 899,079 bytes (-43%).** All 26 were 1120×630 JPEGs; now 800×450, JPEG quality 60, optimised. They are full-screen backgrounds under a dark overlay, and the Themes picker shows them at 318 px wide — verified visually side by side (original vs 800 q55 vs 960 q60): indistinguishable at display size. Kids theme photos (pokemon, spongebob, pawpatrol, kids) kept.
+- **Channel logos `img/logos/` (125 files): 1,165,895 → 677,185 bytes (-42%).** All were 256×256 palette PNGs, none with transparency (checked: 0 of 125 carry a transparency chunk; the one RGBA file, `lc_nessmasport.png`, has real alpha and kept it). Now 160×160, adaptive 255-colour palette, optimised. They are displayed at 64×64 in cards and 220×220 on the radio screen — verified visually at 220 px display size: identical to the original (the RGBA-octree variant was tried and rejected: 3× smaller but visibly banded in gradients).
+- **Bundled background photos `img/bg-*.jpg` (6 files): 335,727 → 212,105 bytes (-37%).** Kept at 1920×1080, re-encoded JPEG quality 70. `img/widget-stadium.jpg` re-encoded too, no saving (37,522 → 37,476).
+- **Untouched:** `img/app-logos/` (10 brand tiles, 256 px, must stay crisp and opaque), `img/cal-pics/` (36 KB), code, strings, features. Originals are preserved inside the 0.3.10 `.wgt` and in `/tmp/tizen0311-orig/` (working backup).
+- **Total images: 3,125,390 → 1,825,845 bytes (-42%, saved 1,299,545 bytes).** Expected `.wgt` ≈ 2.0 MB (was 3.2 MB).
+
+Verified in the headless harness (same `/tmp/tizen0310/verify0310.js` suite re-run + an image-load check: every theme photo and every channel logo loads with `naturalWidth > 0`; home + themes + Kids-home screenshots in `previews/`): **110/110 checks pass, 0 page errors**.
+
+### What still needs on-TV proof
+
+- The install itself on his TV — whether 2.0 MB fits where 3.2 MB did not (if it still fails, the next step is the slim build without bundled theme photos, or freeing space via Settings → Support → Device Care → Manage Storage).
+- Everything carried from 0.3.10 (Kids end to end, 3 web games in the TV browser, Home-tab fix on the real remote, system apps gone from his saved row, TizenTube app ID).
 
 ## 0.3.10 — Kids profile + Home-tab fix + logo prefix matching (built 2026-11-30, versionCode 11)
 
