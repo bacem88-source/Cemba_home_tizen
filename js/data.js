@@ -5437,9 +5437,11 @@ var CEMBA_THEMES = [
  *    Sources: https://tavicu.github.io/homebridge-samsung-tizen/extra/applications.html
  *    and https://github.com/ferdj40/samsung-tv-launcher
  *  - TizenTube Old / Morph TV / Pluto TV: id null — NO published ID
- *    could be verified for the 2018 set, so no ID is invented. On the
- *    TV getAppsInfo() finds them by name; in the preview they are
- *    shown greyed as "On TV — ID found at runtime".
+ *    could be verified for the 2018 set, so no ID is invented. In
+ *    0.3–0.3.1 the TV's getAppsInfo() found them by name; in 0.3.2
+ *    that privilege is gone (install [118] — see README), so they are
+ *    shown greyed as "No ID — cannot open from here" and cannot be
+ *    launched from the row.
  * verified:false on every entry here. Do NOT present these as confirmed.
  */
 var CEMBA_WIDGET_DEFS = [

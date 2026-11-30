@@ -17,25 +17,22 @@ Scope approved 2026-11-29: **Live TV + Top picks + Games (HDMI)**.
 **My IPTV REMOVED 2026-11-30 at Bacem's request** — the My IPTV tab, home row and full setup screen (Xtream/m3u) are gone from this Tizen version. Remaining tabs/sections: Home, Live TV, Top picks, Games, Themes. The provider-channels code that used to prepend a "My IPTV" category to Live TV is also removed; there is no provider list to show and no replacement was invented. (The Android Cemba Home still has My IPTV — this removal is Tizen-only.)
 No Kids timer/lock, no Continue watching, no Kids profile.
 
-## GitHub + automatic updates (0.3.1, NEW 2026-11-30)
+## GitHub + automatic updates (0.3.1, NEW 2026-11-30; 0.3.2 below)
 
 - **Repo (new project, separate from Android):**
   https://github.com/bacem88-source/Cemba_home_tizen — public, main branch.
-  STATUS 2026-11-30: the repo does NOT exist yet — creating it through
-  the GitHub connector failed with 403 "Resource not accessible by
-  integration" (a GitHub App cannot create a repository under a user
-  account). Create the empty public repo `Cemba_home_tizen` under
-  bacem88-source on github.com first, then push this folder's text
-  files to its main branch. Until then, `version.json` above is only
-  local and the update check will report "Could not check".
+  STATUS 2026-11-30: live. The empty repo was created in the browser
+  (the GitHub connector cannot create repos — 403), the 0.3.1 source
+  was pushed (commit `540e8b8a`, 9 text files), and release v0.3.1 was
+  published with the `.wgt` asset — download verified, sha256 matches.
   The Android launcher lives in its own repo
   (https://github.com/bacem88-source/Cemba_home); nothing from this
   Tizen version goes in there. Local git lives in this folder
   (`.git`, user Bacem Sellami); the `.wgt` files and `previews/` are
   git-ignored — releases carry the `.wgt`, git carries the source.
 - **version.json** at the repo root carries the latest version, like
-  Android's: `{"versionCode":2,"versionName":"0.3.1","wgtUrl":"…/releases/download/v0.3.1/CembaHome-Tizen-0.3.1.wgt","notes":"…"}`.
-  Version codes: 0.3.0 was 1, 0.3.1 is 2 — bump the code on every
+  Android's: `{"versionCode":3,"versionName":"0.3.2","wgtUrl":"…/releases/download/v0.3.2/CembaHome-Tizen-0.3.2.wgt","notes":"…"}`.
+  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3 — bump the code on every
   release, or the app cannot tell a newer version apart.
 - **Automatic update check** (`js/app.js`, modelled on Android
   v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
@@ -47,7 +44,7 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   Settings row "Check for updates" says the version is available.
   **Settings → Check for updates** runs the same check on demand:
   "Checking for updates…" at once, then "You are up to date —
-  version 0.3.1", "Update available — version X", or "Could not
+  version 0.3.2", "Update available — version X", or "Could not
   check for updates" if the fetch fails. The newest version found
   is remembered (`cemba_update_known`) so the banner survives a
   restart until a check says up to date again. A failed check says
@@ -59,10 +56,11 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   like now. (Android downloads and installs its APK itself; Tizen
   has no equivalent for a sideloaded web app.)
 - **Release asset not published yet:** `version.json` already points
-  at `releases/download/v0.3.1/CembaHome-Tizen-0.3.1.wgt`, but no
-  GitHub release exists for it yet — the 0.3.1 `.wgt` is delivered
-  as a file for now. Publish a v0.3.1 release carrying that file and
-  the URL starts working.
+  at `releases/download/v0.3.2/CembaHome-Tizen-0.3.2.wgt`, but no
+  GitHub release exists for it yet — the 0.3.2 `.wgt` is delivered
+  as a file for now. Publish a v0.3.2 release carrying that file and
+  the URL starts working. (v0.3.1's release IS published with its
+  `.wgt` asset, verified by download.)
 - **Binary assets:** the GitHub push carries text files only
   (the connector that pushes to GitHub accepts UTF-8 text, not
   binary), so `icon.png` and `img/bg-*.jpg` are NOT in the GitHub
@@ -70,7 +68,58 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   `.wgt`. Anyone cloning the repo to build their own `.wgt` needs
   those 7 files back in place.
 
-## 0.3 — Android-style scrolling home (0.3.1 packaged, see GitHub section above)
+## 0.3.2 — install-[118] manifest fix (2026-11-30)
+
+Bacem tried installing 0.3.1 on the UN43NU6900 via Apps2Samsung:
+steps 1–3 passed, step 4 failed: "Install failed: The TV refused
+this package ([118, -19]): it could not read the package's manifest.
+The app asks for Tizen 4.0 or newer, and this TV runs Tizen 4.0. Try
+an older build of the app." The DUID error on the first attempt
+("Could not read a valid TV DUID: Connection reset by peer") was a
+separate, transient network fault — the TV was not reachable then;
+the retry got past it to the manifest refusal, which is the real
+0.3.2 fix. No app feature changed in 0.3.2, only the manifest
+(`config.xml`) and the version bump:
+
+- `required_version="4.0"` → `"2.4"`. Sources: Moonlight Tizen
+  fixed the same [118] by lowering `required_version` to `"2.3"`;
+  FreeMyTV's install-118 doc (verified on Samsung Tizen sets) keeps
+  `required_version="2.4"`.
+- `<name>Cemba Home</name>` → `<name>CembaHome</name>` — no space.
+  FreeMyTV's install-118 doc lists a space in `<name>` as a [118]
+  cause.
+- Removed `<tizen:profile name="tv"/>` — also listed in the
+  FreeMyTV install-118 doc as a [118] cause.
+- Removed the `application.info` privilege — FreeMyTV's install-118
+  doc lists it as rejected on Samsung Tizen sets, while
+  `application.launch` is accepted.
+- Added `hwkey-event="enable"` to `<tizen:setting>` — per the same
+  FreeMyTV install-118 doc.
+- Morph TV installs fine on this same TV and is an older Tizen
+  build, which fits the "try an older build" hint: the manifest now
+  presents the app as an older build (Tizen 2.4), not a 4.0 one.
+
+**Consequence — Your-apps fallback is now the primary path:**
+without `application.info`, `tizen.application.getAppsInfo()` fails
+at runtime on the TV. `js/app.js` `loadTvApps()` already caught
+that (sync throw and async error callback both keep the fallback),
+and 0.3.2 adds one more guard: an empty list from the API must not
+replace the fallback (`[]` is truthy and would have emptied the
+row). The Your-apps row therefore shows the curated list
+(`js/data.js` `CEMBA_TIZEN_APPS`, IDs unverified — see below) and
+launch still goes through `tizen.application.launch`, which IS
+accepted. The row is never empty because of this. The runtime list
+can no longer be discovered on the TV, so TizenTube / Morph TV /
+Pluto TV keep `id: null` and cannot be launched from the row in
+0.3.2 — tapping one shows the "no ID" toast, same as in the desktop
+preview. The four apps with legacy numeric IDs (YouTube, Netflix,
+Prime Video, Spotify) still try to launch with those IDs, which may
+work on this 2018 set or may fail with a toast. This is the
+trade-off for getting the app installed at all; if the TV ever
+accepts the privilege again, `getAppsInfo()` discovery can come
+back with one manifest line.
+
+## 0.3 — Android-style scrolling home (0.3.2 packaged, see GitHub section above)
 
 Home is now a vertically scrolling home like Android Cemba Home, instead
 of 5 tiles. Top to bottom, in the default order:
@@ -371,12 +420,15 @@ after the tabs with a gap, and all tabs share the Wi-Fi pill's UI
   box's storage; a Samsung TV has no Android box storage to show.
 - **Timer is omitted** — Kids-only, out of scope.
 - **No Continue watching** — out of scope, as in 0.2.
-- **Your apps are Samsung apps, not Android apps.** On the TV the
-  list comes from `tizen.application.getAppsInfo()` (Samsung
-  Application API, privilege `application.info`, PUBLIC — added to
-  `config.xml` in 0.3), which returns each installed app's real id,
-  name and icon. That runtime list is authoritative: app IDs vary by
-  TV model/year, so nothing is hard-coded as the truth.
+- **Your apps are Samsung apps, not Android apps.** In 0.3–0.3.1
+  the list on the TV was meant to come from
+  `tizen.application.getAppsInfo()` (Samsung Application API,
+  privilege `application.info`). That privilege was REMOVED in
+  0.3.2 (install error [118] — see the 0.3.2 section above), so
+  `getAppsInfo()` fails at runtime and the row now always shows the
+  curated fallback list (`js/data.js` `CEMBA_TIZEN_APPS`) instead.
+  Launch still goes through `tizen.application.launch`, which is
+  accepted. See the 0.3.2 section for the full trade-off.
 - **App IDs in the preview are placeholders, NOT verified** (see
   `js/data.js` `CEMBA_TIZEN_APPS`, every entry `verified:false`):
   YouTube `111299001912`, Netflix `11101200001`, Prime Video
@@ -385,9 +437,11 @@ after the tabs with a gap, and all tabs share the Wi-Fi pill's UI
   these; 2020+ use the modern package IDs, kept in each entry's
   `alt`). TizenTube / Morph TV / Pluto TV have `id: null` — no
   published ID could be verified for the 2018 set, so none is
-  invented; on the TV `getAppsInfo()` finds them by name and they
-  launch with their real ID. In the preview they are shown greyed as
-  "On TV — ID found at runtime".
+  invented; in 0.3–0.3.1 the TV's `getAppsInfo()` found them by name
+  and they launched with their real ID. In 0.3.2 that privilege is
+  gone (install [118] — see the 0.3.2 section), so they are shown
+  greyed as "No ID — cannot open from here" and cannot be launched
+  from the row.
 - **Now Playing** only knows what this app itself is playing
   (`state.current`). It cannot see what TizenTube/YouTube is playing
   in another app — there is no media-session feed across Tizen apps.
@@ -707,13 +761,14 @@ the focus would be invisible on the dark background.
 - `js/data.js` — generated channel data (20 categories, 186 unique URLs) + `CEMBA_THEMES` (41 themes) + `CEMBA_WIDGET_DEFS` + `CEMBA_TIZEN_APPS` (preview fallback, IDs unverified)
 - `js/lang.js` — language strings: `CEMBA_STRINGS` (EN / FR / AR, 210+ keys), `CEMBA_LANGS`, `CEMBA_CAT_KEYS` (category-name map)
 - `img/` — bundled Home background photos (`bg-sunset.jpg`, `bg-night.jpg`, `bg-ocean.jpg`, `bg-desert.jpg`, `bg-forest.jpg`, `bg-city.jpg`), original procedural art, 40–100 KB each
-- `js/app.js` — ES5 app: D-pad nav, scrolling Home, tabs open each section full (`openTab`), Widgets/Apps managers + Move mode, Weather/Sun (Open-Meteo), TV app listing (`getAppsInfo`) + launch, Live TV, Top picks, Games/HDMI, Themes, Settings (Language / Widgets / Apps / Read Me) + Wi-Fi (runtime Settings-app discovery, no hard-coded ID), Read Me screen, language system (`t()`, `setLang()`, `applyLang()`, `cemba_lang`), player (AVPlay + HTML5/hls.js fallback)
-- `config.xml` — manifest, version 0.3.1 (public privileges only, incl. new `application.info` for the apps list)
-- `version.json` — latest version for the automatic update check (versionCode 2, versionName 0.3.1, .wgt release URL, notes)
+- `js/app.js` — ES5 app: D-pad nav, scrolling Home, tabs open each section full (`openTab`), Widgets/Apps managers + Move mode, Weather/Sun (Open-Meteo), TV app listing (`getAppsInfo`, fallback-only since 0.3.2 — see the 0.3.2 section) + launch, Live TV, Top picks, Games/HDMI, Themes, Settings (Language / Widgets / Apps / Read Me) + Wi-Fi (runtime Settings-app discovery, no hard-coded ID), Read Me screen, language system (`t()`, `setLang()`, `applyLang()`, `cemba_lang`), player (AVPlay + HTML5/hls.js fallback)
+- `config.xml` — manifest, version 0.3.2 (public privileges only; `application.info` REMOVED in 0.3.2 — install [118] fix, see the 0.3.2 section)
+- `version.json` — latest version for the automatic update check (versionCode 3, versionName 0.3.2, .wgt release URL, notes)
 - `.gitignore` — `*.wgt` and `previews/` stay out of git
 - `previews/` — screenshots (see below)
-- `CembaHome-Tizen-0.3.wgt` — the 0.3.0 package (195 KB, sha256 `675f7e4a…29a4`). Superseded by 0.3.1 — install 0.3.1 instead.
-- `CembaHome-Tizen-0.3.1.wgt` — the 0.3.1 package (GitHub repo + automatic update check). See the GitHub section above for the sha256.
+- `CembaHome-Tizen-0.3.wgt` — the 0.3.0 package (195 KB, sha256 `675f7e4a…29a4`). Superseded — do NOT install it.
+- `CembaHome-Tizen-0.3.1.wgt` — the 0.3.1 package (GitHub repo + automatic update check). REFUSED by the TV with install error [118, -19] — superseded by 0.3.2, do NOT install it.
+- `CembaHome-Tizen-0.3.2.wgt` — the 0.3.2 package (install-[118] manifest fix). See the 0.3.2 section above for the sha256.
 - `CembaHome-Tizen-0.2.wgt` — the OLD 0.2 package (5-tile home). Do NOT install it.
 
 ## Previews

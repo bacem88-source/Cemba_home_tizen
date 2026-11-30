@@ -1,4 +1,6 @@
-/* Cemba Home — Tizen prototype 0.3.1 (0.3.0 + GitHub repo + automatic update check)
+/* Cemba Home — Tizen prototype 0.3.2 (0.3.1 + install-[118] manifest fix:
+ * required_version 2.4, name CembaHome, no tizen:profile, no
+ * application.info privilege, hwkey-event="enable" — see config.xml)
  * Plain ES5 on purpose: Tizen 4.0 (2018) runs Chromium 56, and the legacy
  * TV SDKs target ES5. No arrow functions, no const/let, no template
  * literals, no optional chaining, no Array.find/includes.
@@ -179,8 +181,8 @@
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 2; /* 0.3.0 was 1, 0.3.1 is 2 — bump on every release */
-  var APP_VERSION_NAME = "0.3.1";
+  var APP_VERSION_CODE = 3; /* 0.3.1 was 2, 0.3.2 is 3 — bump on every release */
+  var APP_VERSION_NAME = "0.3.2";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -1248,13 +1250,17 @@
     return card;
   }
 
-  /* Your apps — on the TV the real list comes from the TV itself:
+  /* Your apps — on the TV the real list used to come from the TV itself:
    *   tizen.application.getAppsInfo(success, error)
-   * (Samsung Application API; privilege application.info, PUBLIC).
-   * Each entry has id, name, iconPath. That list is authoritative —
-   * IDs vary by model/year, so nothing is hard-coded as the truth.
-   * In a desktop browser there is no tizen object, so the curated
-   * fallback (CEMBA_TIZEN_APPS, IDs unverified) is shown instead. */
+   * (Samsung Application API; privilege application.info). That privilege
+   * was REMOVED from config.xml in 0.3.2: the TV rejected the 0.3.1
+   * package with install error [118, -19], and FreeMyTV's install-118
+   * doc lists application.info as rejected on Samsung Tizen sets. So
+   * getAppsInfo() now fails at runtime on the TV — loadTvApps() below
+   * catches that (sync throw and async error callback both fall back)
+   * and the curated fallback (CEMBA_TIZEN_APPS, IDs unverified) is shown
+   * instead. Launch still works via tizen.application.launch, which IS
+   * accepted. The row is never empty because of this. */
   function visibleApps() {
     var prefs = appPrefs(), src = state.tvApps || CEMBA_TIZEN_APPS, out = [], i, a;
     if (state.appOrderOverride) prefs = { order: state.appOrderOverride, items: prefs.items };
@@ -1274,6 +1280,10 @@
     if (typeof tizen === "undefined" || !tizen.application || !tizen.application.getAppsInfo) return;
     try {
       tizen.application.getAppsInfo(function (list) {
+        /* 0.3.2: an empty list must NOT replace the fallback — without
+         * the application.info privilege the API can return [] instead
+         * of erroring, and [] is truthy, which would empty the row. */
+        if (!list || list.length === 0) return;
         var apps = [], i, a, palette = ["#C62828", "#1565C0", "#00897B", "#6A1B9A", "#EF6C00", "#2E7D32", "#AD1457"];
         for (i = 0; i < list.length; i++) {
           a = list[i];
