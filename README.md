@@ -31,8 +31,8 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   (`.git`, user Bacem Sellami); the `.wgt` files and `previews/` are
   git-ignored — releases carry the `.wgt`, git carries the source.
 - **version.json** at the repo root carries the latest version, like
-  Android's: `{"versionCode":6,"versionName":"0.3.5","wgtUrl":"…/releases/download/v0.3.5/CembaHome-Tizen-0.3.5.wgt","notes":"…"}`.
-  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6 — bump the code on every
+  Android's: `{"versionCode":7,"versionName":"0.3.6","wgtUrl":"…/releases/download/v0.3.6/CembaHome-Tizen-0.3.6.wgt","notes":"…"}`.
+  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7 — bump the code on every
   release, or the app cannot tell a newer version apart.
 - **Automatic update check** (`js/app.js`, modelled on Android
   v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
@@ -55,21 +55,32 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   the new version; Bacem installs the new `.wgt` with Apps2Samsung,
   like now. (Android downloads and installs its APK itself; Tizen
   has no equivalent for a sideloaded web app.)
-- **Releases:** v0.3.1, v0.3.2, v0.3.3 and v0.3.4 are all published with their
-  `.wgt` assets, verified by download (v0.3.4: tag v0.3.4, Latest).
-  0.3.5's release is published separately (the parent does it in the
-  browser); until then `version.json` points at a URL that 404s.
+- **Releases:** v0.3.1, v0.3.2, v0.3.3, v0.3.4 and v0.3.5 are all published
+  with their `.wgt` assets, verified by download (v0.3.5: tag v0.3.5,
+  Latest). 0.3.6's release is published separately (the parent does
+  it in the browser); until then `version.json` points at a URL
+  that 404s.
 - **Binary assets:** the GitHub push carries text files only
   (the connector that pushes to GitHub accepts UTF-8 text, not
   binary), so `icon.png`, `img/bg-*.jpg`, `img/logos/*.png` (125
-  channel logos) and `img/theme-bg/*.jpg` (26 theme photos) are NOT
-  in the GitHub repo — they are in the local git history and in the
-  packaged `.wgt`. Anyone cloning the repo to build their own
-  `.wgt` needs those files back in place (7 bg photos + 125 logos
-  + 26 theme photos). The app icon is the violet lion TV logo
+  channel logos), `img/theme-bg/*.jpg` (26 theme photos) and
+  `img/app-logos/*.png` (7 app logos) are NOT in the GitHub repo —
+  they are in the local git history and in the packaged `.wgt`.
+  Anyone cloning the repo to build their own `.wgt` needs those
+  files back in place (7 bg photos + 125 logos + 26 theme photos
+  + 7 app logos). The app icon is the violet lion TV logo
   (`icon.png`, 512×512) — the Android version has the Android mark
   at the bottom instead of the Tizen mark; the two icons are built
   from the same violet lion C.
+
+## 0.3.6 — Home ends after Your apps + real app logos + HDMI sleeping-stick fix + player hides the top bar (2026-11-30)
+
+Bacem, after testing 0.3.5 on the TV: "Live tv still in the buttom and the apps has no logos like tizen tube and pluto ect in home screen ... it goes by tab not down ... so remove what's down after the apps and make sure they appear with their logos" — plus "Hdmi 2 worked before and now it says no hdmi even it's there can u fix it" and, with a photo of beIN Sports 1 playing under the tab bar, "And the tab keep apearing when i watch a video with cemba home" and "Wifi and settings as well".
+
+1. **Home ends after Your apps.** The Live TV, Top picks, Games and Themes rows are deleted from Home (`renderHome()` now renders only the widgets row + the apps row; `HOME_ROWS_DEFAULT = ["widgets","apps"]`, old saved orders are filtered in `homeOrder()`). Those sections are reached ONLY via their tabs, which open full screens. The home page does not scroll down to anything. `home_sub` in all 3 languages now says "Widgets · Your apps" only; the 19 home-row-only strings (`row_livetv`, `see_livetv`, `pick_port`, …) are deleted from all 3 languages (253 → 234 keys, still equal). D-pad: Down from the Home tab goes straight into the widgets row; Down from the apps row goes nowhere (no row below); Up comes back to the tab.
+2. **Real app logos in the Your-apps circles** (`img/app-logos/`, 7 PNGs, 172 KB total). YouTube / Netflix / Prime Video / Spotify — official Simple Icons marks rendered white on their brand-colour circles. Pluto TV — the 2024 logo from Wikimedia Commons (yellow circle + black "pluto" + yellow "tv"), so its circle is near-black `#111111` (a gold circle would swallow the yellow). TizenTube — the play-sphere mark cropped from the project's own banner (reisxd/TizenTube, logo by @Zyborg777). Morph TV — the "M" mark cropped from the official wordmark on morph-tv.com. Nothing invented or drawn. Each known app renders its `<img class="app-logo">` inside the circle with an `onerror` fallback to the coloured initials; custom apps the user adds keep initials. `loadTvApps()` also carries the known logo over by name, so a TV-discovered list still shows logos.
+3. **HDMI sleeping-stick fix.** `switchToHdmi()` used to give up with "No HDMI 2 found" when the stick was not in the TV's `VIDEOSOURCE.connected` list — a sleeping/off stick is not listed even though it is plugged in (it worked before because the stick was awake then). Now it attempts `tizen.tvwindow.setSource()` anyway with a constructed `{type: "HDMI", number: portNum}`; only a setSource error shows the refused toast with the INPUT-button fallback. `games_direct` in all 3 languages explains it. Direct switching is still untested on Tizen 4.0.
+4. **Player hides the whole top bar.** While a video plays, `body.playing` (added in `startPlayback`, removed in `closePlayer` — AVPlay and HTML5 paths, radio included) hides `#topbar` (CEMBA HOME header) and `#tabbar-wrap` (tabs + Wi-Fi pill + Settings pill). Only the player bar at the bottom stays. Back closes the player and brings everything back. (The 0.3.5 bug: the transparent AVPlay page painted the header and tabs over the video.)
 
 ## 0.3.5 — new logo + smaller package (2026-11-30)
 
@@ -332,18 +343,17 @@ pills when their screen is open.
 - **Live TV tab** → the full Live TV guide (sidebar + grid).
   **Top picks tab** → the full Top picks screen. **Games tab** →
   the full Games/HDMI screen. **Themes tab** → the full Themes
-  picker. **Home tab** → the scrolling home page (Widgets, Your
-  apps, Live TV row, Top picks row, Games row, Themes row) — it is
-  the Home tab's full view. "See all" cards on the Home rows open
-  the same full screens.
+  picker. **Home tab** → the short home page (Widgets, Your apps —
+  nothing below; since 0.3.6 the Live TV / Top picks / Games /
+  Themes rows are gone from Home). "See all" cards on the Home rows
+  open the same full screens.
 - **D-pad on the tabs:** Left/Right walks the tabs (and on to the
   Wi-Fi / Settings pills — Right from Themes reaches Wi-Fi, then
   Settings), Down or OK opens that section full, Up does nothing.
-  Home tab Down goes to the Manage pills first, Down again enters
-  the widgets row; Up from the widgets row goes back to the pills,
-  Up from the pills back to the Home tab. (Android long-press has
-  no TV-remote equivalent, so this chain is how the pills stay
-  reachable from the remote.) **Back** from any full section
+  Home tab Down goes straight into the widgets row (the Manage
+  pills left Home in 0.3.4 — widgets/apps are managed in Settings
+  only); Down from the apps row goes nowhere, Up from the widgets
+  row goes back to the Home tab. **Back** from any full section
   returns to Home.
 - Deep links for screenshots: `?tab=livetv`, `?tab=games`,
   `?tab=themes`, `?tab=picks`, `?tab=home` (each now opens that

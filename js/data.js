@@ -5794,7 +5794,20 @@ var CEMBA_THEMES = [
  *    shown greyed as "No ID — cannot open from here" and cannot be
  *    launched from the row.
  * verified:false on every entry here. Do NOT present these as confirmed.
- */
+ * App logos (0.3.6, img/app-logos/ — real marks, never invented):
+ *   YouTube / Netflix / Prime Video / Spotify — Simple Icons
+ *   (cdn.jsdelivr.net/npm/simple-icons), single-colour marks rendered
+ *   white, shown on the brand-colour circle.
+ *   Pluto TV — Wikimedia Commons "Pluto TV logo 2024.svg" (the yellow
+ *   circle + black "pluto" + yellow "tv"); the circle behind it is
+ *   near-black (#111111) so the yellow shows — a gold circle would
+ *   swallow it.
+ *   TizenTube — the play-sphere mark cropped from the project's own
+ *   banner (reisxd/TizenTube, .github/assets, logo by @Zyborg777).
+ *   Morph TV — the "M" mark cropped from the official wordmark on
+ *   morph-tv.com. Apps with no logo field keep coloured initials.
+ *   The <img> hides itself on error so a missing file falls back to
+ *   the initials, never a broken circle (same pattern as channel logos). */
 var CEMBA_WIDGET_DEFS = [
  { key: "weather", name: "Weather", sub: "Kitchener · Open-Meteo" },
  { key: "sun", name: "Sun", sub: "Sunrise & sunset · Kitchener" },
@@ -5802,13 +5815,13 @@ var CEMBA_WIDGET_DEFS = [
  { key: "nowplaying", name: "Now Playing", sub: "What is playing now" }
 ];
 var CEMBA_TIZEN_APPS = [
- { name: "YouTube", id: "111299001912", alt: "9Ur5IzDKqV.TizenYouTube", init: "YT", color: "#C62828", verified: false },
- { name: "Netflix", id: "11101200001", alt: "3201907018807", init: "N", color: "#B71C1C", verified: false },
- { name: "Prime Video", id: "3201910019354", alt: "org.tizen.primevideo", init: "PV", color: "#00A8E1", verified: false },
- { name: "Spotify", id: "3201606009684", alt: null, init: "Sp", color: "#1DB954", verified: false },
- { name: "TizenTube", id: null, alt: null, init: "TT", color: "#C62828", verified: false, runtimeOnly: true },
- { name: "Morph TV", id: null, alt: null, init: "M", color: "#6A1B9A", verified: false, runtimeOnly: true },
- { name: "Pluto TV", id: null, alt: null, init: "Pl", color: "#E8C874", verified: false, runtimeOnly: true }
+ { name: "YouTube", id: "111299001912", alt: "9Ur5IzDKqV.TizenYouTube", init: "YT", color: "#C62828", verified: false, logo: "img/app-logos/youtube.png" },
+ { name: "Netflix", id: "11101200001", alt: "3201907018807", init: "N", color: "#B71C1C", verified: false, logo: "img/app-logos/netflix.png" },
+ { name: "Prime Video", id: "3201910019354", alt: "org.tizen.primevideo", init: "PV", color: "#00A8E1", verified: false, logo: "img/app-logos/primevideo.png" },
+ { name: "Spotify", id: "3201606009684", alt: null, init: "Sp", color: "#1DB954", verified: false, logo: "img/app-logos/spotify.png" },
+ { name: "TizenTube", id: null, alt: null, init: "TT", color: "#C62828", verified: false, runtimeOnly: true, logo: "img/app-logos/tizentube.png" },
+ { name: "Morph TV", id: null, alt: null, init: "M", color: "#6A1B9A", verified: false, runtimeOnly: true, logo: "img/app-logos/morph.png" },
+ { name: "Pluto TV", id: null, alt: null, init: "Pl", color: "#111111", verified: false, runtimeOnly: true, logo: "img/app-logos/pluto.png" }
 ];
 
 /* Bundled Home background photos (0.3, Photos picker). Original images
@@ -5835,7 +5848,7 @@ var CEMBA_ADDABLE_APPS = [
  { name: "Disney+", id: "3201901017640", alt: "3202009021709", init: "D+", color: "#113CCF", verified: false },
  { name: "Apple TV", id: "3201807016597", alt: null, init: "AT", color: "#555555", verified: false },
  { name: "Samsung TV Plus", id: "3202405035480", alt: null, init: "TV+", color: "#1428A0", verified: false },
- { name: "Pluto TV", id: "3201808016802", alt: null, init: "Pl", color: "#E8C874", verified: false },
+ { name: "Pluto TV", id: "3201808016802", alt: null, init: "Pl", color: "#111111", verified: false, logo: "img/app-logos/pluto.png" },
  { name: "YouTube Kids", id: "3201611010983", alt: null, init: "YK", color: "#C62828", verified: false },
  { name: "Tubi", id: "3201504001965", alt: null, init: "Tu", color: "#E53935", verified: false },
  { name: "TikTok", id: "3202008021577", alt: null, init: "TT", color: "#69C9D0", verified: false },

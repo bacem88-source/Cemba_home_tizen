@@ -20,7 +20,7 @@
 <div id="app">
   <header id="topbar">
     <div class="brand">CEMBA <span>HOME</span></div>
-    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.5 &middot; <span id="clock"></span></div>
+    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.6 &middot; <span id="clock"></span></div>
   </header>
 
   <!-- STICKY TAB BAR — like Android Cemba Home. A tab OPENS its section
@@ -44,15 +44,16 @@
     </nav>
   </div>
 
-  <!-- HOME — 0.3 Android-style scrolling home: widgets, Your apps,
-       then Live TV / Top picks / Games / Themes rows below,
-       all on this ONE page. Rows are rendered by js/app.js renderHome()
-       from the saved order (see README). -->
+  <!-- HOME — 0.3.6: Home ends after Your apps (Bacem: "it goes by tab
+       not down"). Only the widgets row and the Your-apps row live on
+       this page — Live TV / Top picks / Games / Themes open FULL from
+       their tabs, never as rows below. Rows are rendered by
+       js/app.js renderHome(). -->
   <section id="screen-home" class="screen home-scroll">
     <div class="home-head">
       <div>
         <h1 data-i18n="home_title">What do you want to watch?</h1>
-        <p class="sub" data-i18n="home_sub">Widgets &middot; Your apps &middot; Live TV &middot; Top picks &middot; Games &middot; Themes &nbsp;—&nbsp; an app you open, not a home-screen replacement.</p>
+        <p class="sub" data-i18n="home_sub">Widgets &middot; Your apps &nbsp;—&nbsp; an app you open, not a home-screen replacement.</p>
       </div>
     </div>
     <div id="update-banner" class="hidden"><div id="update-banner-title"></div><div id="update-banner-sub"></div></div>

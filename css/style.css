@@ -55,7 +55,7 @@ h2 { font-size: 40px; }
 h3 { font-size: 32px; margin-bottom: 14px; }
 .sub { font-size: 28px; color: #AFB4C8; margin-bottom: 34px; }
 .sub-dim { font-size: 24px; color: #AFB4C8; margin-bottom: 26px; max-width: 1200px; line-height: 1.45; }
-.hint { margin-top: 40px; font-size: 24px; color: #AFB4C8; }
+.hint { margin-top: 24px; font-size: 24px; color: #AFB4C8; }
 .note { margin-top: 18px; font-size: 24px; color: #8A8FA8; }
 .warn { color: #FFB74D; }
 code { background: #262C4E; padding: 2px 8px; border-radius: 6px; font-size: 24px; }
@@ -158,6 +158,13 @@ code { background: #262C4E; padding: 2px 8px; border-radius: 6px; font-size: 24p
  * and status keep their own backgrounds; the radio panel stays opaque. */
 body.avplay, body.avplay #app, body.avplay #screen-player, body.avplay #video { background: transparent !important; }
 body.avplay #video { display: none !important; }
+/* While a video plays, hide the whole top chrome — header, tab bar,
+ * Wi-Fi pill and Settings pill (they all live outside the player
+ * screen, so the transparent page would paint them over the video —
+ * 0.3.5 bug, Bacem's photo of beIN Sports 1). Only the player bar at
+ * the bottom stays. body.playing is added in startPlayback and removed
+ * in closePlayer, for AVPlay AND the HTML5 fallback, radio included. */
+body.playing #topbar, body.playing #tabbar-wrap { display: none !important; }
 #player-wrap { position: relative; width: 100%; height: 100%; }
 #video { width: 100%; height: 100%; background: #000; }
 #player-bar {
@@ -220,8 +227,12 @@ body.avplay #video { display: none !important; }
 .theme-head { display: flex; justify-content: space-between; align-items: baseline; }
 .theme-current { font-size: 26px; color: var(--accent-bright); font-weight: bold; }
 
-/* ---- 0.3 Android-style scrolling home ---- */
-.home-scroll { height: 800px; overflow-y: auto; overflow-x: hidden; padding-right: 12px; }
+/* ---- 0.3.6 Home (was "Android-style scrolling home") ----
+ * Home is short now: widgets row + apps row only, and it must NOT
+ * scroll ("it goes by tab not down"). The container is its natural
+ * height with no scroll — the spacing below is trimmed so the hint
+ * line still sits inside the 1080px viewport. */
+.home-scroll { height: auto; overflow: visible; padding-right: 12px; }
 .home-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 40px; }
 .pill {
   font-size: 24px; color: #D5D8E8; background: #262C4E; border: 2px solid #464E82;
@@ -230,13 +241,13 @@ body.avplay #video { display: none !important; }
 .pill.focused { border-color: var(--accent-bright); color: #fff; }
 .pill.on { background: var(--accent-bright); color: var(--accent-on); font-weight: bold; border-color: var(--accent-bright); }
 #home-rows { margin-top: 6px; }
-.hrow { margin-bottom: 34px; }
+.hrow { margin-bottom: 24px; }
 /* Row titles are flex (not inline spans): in Arabic the inline bidi
  * reorder made the bold title overlap the start of the hint text.
  * Flex keeps title left, hint right, in every language. */
-.hrow-title { font-size: 32px; font-weight: bold; margin-bottom: 16px; display: flex; align-items: baseline; gap: 14px; }
+.hrow-title { font-size: 32px; font-weight: bold; margin-bottom: 12px; display: flex; align-items: baseline; gap: 14px; }
 .hrow-title .hrow-hint { font-size: 22px; font-weight: normal; color: #AFB4C8; flex: 1; min-width: 0; }
-.hrow-items { display: flex; gap: 22px; align-items: stretch; overflow: hidden; padding: 8px 8px 12px 8px; }
+.hrow-items { display: flex; gap: 22px; align-items: stretch; overflow: hidden; padding: 4px 8px 8px 8px; }
 
 /* Widgets: widths follow size — Small 300, Medium 430, Large 570 (px). */
 .widget {
@@ -254,8 +265,9 @@ body.avplay #video { display: none !important; }
 .widget.w-large .w-big { font-size: 64px; }
 
 /* Your apps row — circles like Android Cemba Home: the tile IS the
- * circle (brand colour + initials inside, no invented logos), name
- * underneath. Focus ring is a circle shadow, not the square outline. */
+ * circle (brand colour with the real brand mark inside — img/app-logos/,
+ * coloured initials when an app has no logo), name underneath. Focus
+ * ring is a circle shadow, not the square outline. */
 .appcard {
   width: 200px; border-radius: 18px; padding: 10px 8px;
   background: transparent; border: none; cursor: pointer; flex-shrink: 0; text-align: center;
@@ -263,8 +275,9 @@ body.avplay #video { display: none !important; }
 .appcard .app-init {
   width: 150px; height: 150px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   font-size: 44px; font-weight: bold; color: #fff; margin: 0 auto 14px;
-  border: 3px solid rgba(255,255,255,.25);
+  border: 3px solid rgba(255,255,255,.25); overflow: hidden;
 }
+.appcard .app-logo { width: 112px; height: 112px; object-fit: contain; }
 .appcard .app-name { font-size: 27px; font-weight: bold; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
 .appcard .app-sub { font-size: 21px; color: #AFB4C8; margin-top: 6px; line-height: 1.3; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
 .appcard.focused { outline: none; box-shadow: none; transform: none; }
@@ -272,22 +285,8 @@ body.avplay #video { display: none !important; }
 .appcard.unverified { opacity: 0.75; }
 .appcard.unverified .app-sub { color: #FFB74D; }
 
-/* Home section rows (Live TV / Top picks / Sections) reuse .card/.pick */
-.hrow .card { height: 168px; }
-.sect-card {
-  width: 340px; height: 190px; border-radius: 18px; padding: 24px 26px;
-  background: #1A1F3E; border: 2px solid #2A3054; cursor: pointer; flex-shrink: 0;
-}
-.sect-card .sect-ico { font-size: 52px; color: var(--accent-bright); margin-bottom: 14px; }
-.sect-card .sect-title { font-size: 32px; font-weight: bold; }
-.sect-card .sect-sub { font-size: 23px; color: #AFB4C8; margin-top: 8px; line-height: 1.35; }
-.see-all {
-  width: 250px; height: 168px; border-radius: 18px; padding: 20px 22px;
-  background: #262C4E; border: 2px dashed #464E82; cursor: pointer; flex-shrink: 0;
-  display: flex; flex-direction: column; justify-content: center;
-}
-.see-all .see-title { font-size: 28px; font-weight: bold; color: var(--accent-bright); }
-.see-all .see-sub { font-size: 22px; color: #AFB4C8; margin-top: 8px; }
+/* (0.3.6: the .hrow .card / .sect-card / .see-all rules that styled
+ * the deleted home rows are gone with them.) */
 
 /* ---- Settings + Wi-Fi screens (rows reuse the .row card) ---- */
 .settings-rows { width: 1200px; }

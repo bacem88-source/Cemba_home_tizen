@@ -1,4 +1,4 @@
-/* Cemba Home — Tizen prototype 0.3.5 (0.3.3 + replicate-Android: AVPlay video, logos, full tabs, theme photos, widget settings under Settings, circles, apps add/organise):
+/* Cemba Home — Tizen prototype 0.3.6 (0.3.3 + replicate-Android: AVPlay video, logos, full tabs, theme photos, widget settings under Settings, circles, apps add/organise):
  * package CembaHM001 / id CembaHM001.CembaHome — the reverse-DNS ID was
  * invalid for .wgt; the minimal test .wgt with the same package installed
  * on the UN43NU6900. See config.xml.)
@@ -183,8 +183,8 @@
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 6; /* 0.3.4 was 5, 0.3.5 is 6 — bump on every release */
-  var APP_VERSION_NAME = "0.3.5";
+  var APP_VERSION_CODE = 7; /* 0.3.5 was 6, 0.3.6 is 7 — bump on every release */
+  var APP_VERSION_NAME = "0.3.6";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -484,31 +484,18 @@
   }
 
   /* ---------- home ---------- */
-  function totalChannels() {
-    var n = 0, i; for (i = 0; i < CEMBA_DATA.categories.length; i++) n += CEMBA_DATA.categories[i].channels.length;
-    return n;
-  }
-  function gamesSummary() {
-    var p = read("games_hdmi", "");
-    return p ? t("games_saved", { p: p }) : t("games_pick");
-  }
   function renderHome() {
-    /* 0.3 — Android-style scrolling home, ONE page. Rows are rendered
-     * from the saved row order; widgets/apps follow their own saved
-     * order. Every section has its own row here (Widgets, Your apps,
-     * Live TV, Top picks, Games, Themes) so the top tabs can
-     * jump to it on this page. */
-    var wrap = $("home-rows"), rows = homeOrder(), ri, rowId;
+    /* 0.3.6 — Home ends after Your apps (Bacem: "it goes by tab not
+     * down"). The Live TV / Top picks / Games / Themes rows that used
+     * to sit below the apps are GONE from Home — those sections open
+     * FULL from their tabs only. Home is: widgets row, apps row, and
+     * nothing after it, so the page does not scroll down to anything.
+     * Down from the Home tab enters the widgets row; Down from the
+     * apps row has nowhere to go (move() finds no row below). */
+    var wrap = $("home-rows");
     wrap.innerHTML = "";
-    for (ri = 0; ri < rows.length; ri++) {
-      rowId = rows[ri];
-      if (rowId === "widgets") wrap.appendChild(renderWidgetsRow(ri));
-      else if (rowId === "apps") wrap.appendChild(renderAppsRow(ri));
-      else if (rowId === "livetv") wrap.appendChild(renderHomeLiveRow(ri));
-      else if (rowId === "picks") wrap.appendChild(renderHomePicksRow(ri));
-      else if (rowId === "games") wrap.appendChild(renderHomeGamesRow(ri));
-      else if (rowId === "themes") wrap.appendChild(renderHomeThemesRow(ri));
-    }
+    wrap.appendChild(renderWidgetsRow(0));
+    wrap.appendChild(renderAppsRow(1));
   }
   function homeRowEl(title, hint, rowId) {
     var row = el("div", "hrow");
@@ -541,7 +528,19 @@
       card = el("div", "appcard focusable" + (a.id ? "" : " unverified"));
       card.setAttribute("data-row", String(ri)); card.setAttribute("data-col", String(i)); card.setAttribute("data-hrow", "apps");
       card.setAttribute("data-app", JSON.stringify({ id: a.id, alt: a.alt || null, name: a.name }));
-      var init = el("div", "app-init", a.init); init.style.background = a.color;
+      var init = el("div", "app-init"); init.style.background = a.color;
+      if (a.logo) {
+        /* Real brand mark inside the circle; a missing file falls back
+         * to the initials, never a broken circle. */
+        var limg = document.createElement("img");
+        limg.className = "app-logo"; limg.src = a.logo; limg.alt = "";
+        limg.onerror = function () { this.style.display = "none"; var t2 = this.parentNode.querySelector(".app-init-text"); if (t2) t2.style.display = ""; };
+        init.appendChild(limg);
+        var tx = el("span", "app-init-text", a.init); tx.style.display = "none";
+        init.appendChild(tx);
+      } else {
+        init.appendChild(el("span", "app-init-text", a.init));
+      }
       card.appendChild(init);
       card.appendChild(el("div", "app-name", a.name));
       card.appendChild(el("div", "app-sub", a.id ? (a.verified ? t("app_on_tv") : t("app_unverified")) : t("app_runtime")));
@@ -568,97 +567,6 @@
     }
     return init;
   }
-  function homeChannelCard(ch, ri, ci) {
-    var badge = badgeFor(ch);
-    var card = el("div", "card focusable");
-    card.setAttribute("data-row", String(ri)); card.setAttribute("data-col", String(ci));
-    card.setAttribute("data-play", JSON.stringify(ch));
-    card.appendChild(logoInit(ch));
-    card.appendChild(el("div", "card-name", ch.name));
-    card.appendChild(el("div", "card-sub", ch.sub));
-    card.appendChild(el("div", "card-badge " + badge[1], badge[0]));
-    card.addEventListener("click", function () { playChannel(JSON.parse(this.getAttribute("data-play"))); });
-    return card;
-  }
-  function seeAllCard(label, sub, screen, ri, ci) {
-    var card = el("div", "see-all focusable");
-    card.setAttribute("data-row", String(ri)); card.setAttribute("data-col", String(ci));
-    card.setAttribute("data-screen", screen);
-    card.appendChild(el("div", "see-title", label));
-    card.appendChild(el("div", "see-sub", sub));
-    card.addEventListener("click", function () { showScreen(screen); });
-    return card;
-  }
-  function catByName(name) {
-    var i; for (i = 0; i < CEMBA_DATA.categories.length; i++) if (CEMBA_DATA.categories[i].name === name) return CEMBA_DATA.categories[i];
-    return null;
-  }
-  function renderHomeLiveRow(ri) {
-    var built = homeRowEl(t("row_livetv"), t("row_livetv_hint"), "livetv");
-    var cat = catByName("Tunisia"), i, n = 0;
-    if (cat) for (i = 0; i < cat.channels.length && n < 8; i++, n++) built.items.appendChild(homeChannelCard(cat.channels[i], ri, n));
-    built.items.appendChild(seeAllCard(t("see_livetv"), t("channels_in_all", { n: CEMBA_DATA.categories[0].channels.length }), "livetv", ri, n));
-    return built.row;
-  }
-  function renderHomePicksRow(ri) {
-    var built = homeRowEl(t("row_picks"), t("row_picks_hint"), "picks");
-    var cat = catByName("Movies"), i, n = 0;
-    if (cat) for (i = 0; i < cat.channels.length && n < 8; i++, n++) built.items.appendChild(homeChannelCard(cat.channels[i], ri, n));
-    built.items.appendChild(seeAllCard(t("see_picks"), t("movies_live"), "picks", ri, n));
-    return built.row;
-  }
-  function sectCard(ico, title, sub, screen, ri, ci) {
-    var card = el("div", "sect-card focusable");
-    card.setAttribute("data-row", String(ri)); card.setAttribute("data-col", String(ci));
-    card.setAttribute("data-screen", screen);
-    card.appendChild(el("div", "sect-ico", ico));
-    card.appendChild(el("div", "sect-title", title));
-    card.appendChild(el("div", "sect-sub", sub));
-    card.addEventListener("click", function () { showScreen(screen); });
-    return card;
-  }
-  function renderHomeGamesRow(ri) {
-    var built = homeRowEl(t("row_games"), t("row_games_hint"), "games");
-    var port = gamesPort();
-    if (port) {
-      var sw = el("div", "sect-card focusable");
-      sw.setAttribute("data-row", String(ri)); sw.setAttribute("data-col", "0");
-      sw.setAttribute("data-action", "games:switch");
-      sw.appendChild(el("div", "sect-ico", "▶"));
-      sw.appendChild(el("div", "sect-title", t("switch_now", { p: port })));
-      sw.appendChild(el("div", "sect-sub", t("switch_sub")));
-      sw.addEventListener("click", function () { runAction("games:switch", this); });
-      built.items.appendChild(sw);
-      built.items.appendChild(sectCard("🎮", t("row_games"), gamesSummary(), "games", ri, 1));
-    } else {
-      built.items.appendChild(sectCard("🎮", t("row_games"), gamesSummary(), "games", ri, 0));
-      built.items.appendChild(seeAllCard(t("pick_port"), t("pick_port_sub"), "games", ri, 1));
-    }
-    return built.row;
-  }
-  function renderHomeThemesRow(ri) {
-    var built = homeRowEl(t("row_themes"), t("row_themes_hint"), "themes");
-    var i, th, card, sw2;
-    for (i = 0; i < 5; i++) {
-      th = CEMBA_THEMES[i];
-      card = el("div", "theme-card focusable");
-      card.setAttribute("data-row", String(ri)); card.setAttribute("data-col", String(i));
-      card.setAttribute("data-theme", th.key);
-      sw2 = el("div", "theme-swatch"); sw2.style.background = th.accent;
-      card.appendChild(sw2);
-      card.appendChild(el("div", "theme-name", th.name));
-      card.appendChild(el("div", "theme-kind", themeKind(th, i)));
-      if (th.key === themeKey()) card.appendChild(el("div", "theme-now", "NOW"));
-      card.addEventListener("click", function () {
-        var k = this.getAttribute("data-theme");
-        saveTheme(k); renderHome(); toast(t("theme_applied", { name: themeByKey(k).name }));
-      });
-      built.items.appendChild(card);
-    }
-    built.items.appendChild(seeAllCard(t("see_themes"), t("theme_now_suffix", { name: themeByKey(themeKey()).name }), "themes", ri, 5));
-    return built.row;
-  }
-
   /* ---------- Themes picker (Android fillThemePanel: tap applies at once) ---------- */
   function themeKind(th, i) {
     if (i < 7) return t("kind_team");
@@ -858,6 +766,20 @@
      *   http://tizen.org/privilege/tv.window
      *   http://tizen.org/privilege/systeminfo
      *   http://tizen.org/privilege/application.launch
+     * SLEEPING STICK (fixed 2026-11-30, Bacem: "HDMI 2 worked before
+     * and now it says no HDMI even though it is there"): VIDEOSOURCE
+     * .connected only lists sources that are SIGNALLING right now. A
+     * game stick that is asleep or off is NOT in the list even though
+     * it is physically plugged in, so the old code gave up with
+     * "No HDMI 2 found" — it worked before because the stick was
+     * awake then. The fix: when the port is not in the connected
+     * list, do NOT give up — attempt setSource anyway with a
+     * constructed source {type:'HDMI', number:portNum}. The TV can
+     * switch to the port even with nothing signalling on it yet, and
+     * the stick wakes / shows its picture once the TV is on that
+     * input. Only a real refusal from setSource shows the failure
+     * toast (with the INPUT-button fallback). Same attempt when the
+     * source list itself cannot be read.
      * HONEST LIMIT: setSource is documented for the app's TV window
      * (PiP). Whether it flips the whole TV on a 2018 Tizen 4.0 set is
      * undocumented and untested — one other launcher project reports a
@@ -868,20 +790,27 @@
       toast(t("toast_preview_switch", { p: port }), 6000);
       return;
     }
-    try {
-      tizen.systeminfo.getPropertyValue("VIDEOSOURCE", function (vs) {
-        var list = (vs && vs.connected) || [], hdmi = [], i, target = null;
-        for (i = 0; i < list.length; i++) if (list[i].type === "HDMI") hdmi.push(list[i]);
-        for (i = 0; i < hdmi.length; i++) if (hdmi[i].number === portNum) target = hdmi[i];
-        if (!target && hdmi[portNum - 1]) target = hdmi[portNum - 1]; /* number field absent: HDMI 1 = first HDMI */
-        if (!target) { toast(t("toast_no_hdmi", { p: port }), 6000); return; }
+    function attemptSwitch(target) {
+      try {
         tizen.tvwindow.setSource(target, function () {
           try {
             tizen.application.launch("org.tizen.tv-viewer", function () { toast(t("toast_switched", { p: port })); },
               function () { toast(t("toast_switched2", { p: port })); });
           } catch (e) { toast(t("toast_switched2", { p: port })); }
         }, function () { toast(t("toast_switch_refused", { p: port }), 6000); });
-      }, function () { toast(t("toast_no_inputs", { p: port }), 6000); });
+      } catch (e) {
+        toast(t("toast_switch_fail", { e: String(e && e.message || e), p: port }), 6000);
+      }
+    }
+    try {
+      tizen.systeminfo.getPropertyValue("VIDEOSOURCE", function (vs) {
+        var list = (vs && vs.connected) || [], hdmi = [], i, target = null;
+        for (i = 0; i < list.length; i++) if (list[i].type === "HDMI") hdmi.push(list[i]);
+        for (i = 0; i < hdmi.length; i++) if (hdmi[i].number === portNum) target = hdmi[i];
+        if (!target && hdmi[portNum - 1]) target = hdmi[portNum - 1]; /* number field absent: HDMI 1 = first HDMI */
+        if (!target) target = { type: "HDMI", number: portNum }; /* sleeping stick: try the switch anyway (see comment above) */
+        attemptSwitch(target);
+      }, function () { attemptSwitch({ type: "HDMI", number: portNum }); });
     } catch (e) {
       toast(t("toast_switch_fail", { e: String(e && e.message || e), p: port }), 6000);
     }
@@ -1054,6 +983,11 @@
   }
   function startPlayback(url, ch) {
     var video = $("video");
+    /* body.playing hides the top chrome (header + tab bar + Wi-Fi and
+     * Settings pills) while a video plays — without it the transparent
+     * page paints them over the video (0.3.5 bug). Removed in
+     * closePlayer, so Back brings everything back. */
+    document.body.classList.add("playing");
     /* TIZEN: AVPlay is the TV path — open(url), setDisplayRect full
      * screen, prepareAsync, play; setStreamingProperty USER_AGENT for
      * the desktop UA (L'Equipe). AVPlay since 2.3; on Tizen 4.0 HLS is
@@ -1106,6 +1040,7 @@
   }
   function closePlayer() {
     document.body.classList.remove("avplay");
+    document.body.classList.remove("playing"); /* top chrome back (header, tabs, Wi-Fi, Settings) */
     try { if (typeof webapis !== "undefined" && webapis.avplay) webapis.avplay.stop(); } catch (e) {}
     var v = $("video"); try { v.pause(); } catch (e) {} v.removeAttribute("src"); try { v.load(); } catch (e) {}
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
@@ -1230,17 +1165,18 @@
 
   /* ---------- 0.3: home prefs, weather, apps, managers, move mode ----------
    * Storage keys (documented in README):
-   *   cemba_home_order — JSON array of row ids, e.g. ["widgets","apps",
-   *     "livetv","picks","games","themes"]. Row order itself is
-   *     fixed for now (an old saved order containing "sections" is
-   *     filtered out in homeOrder()); the key exists so a future build
-   *     can reorder whole rows without a data migration.
-   *     (Widgets/apps move inside their rows.)
+   *   cemba_home_order — JSON array of row ids. 0.3.6: Home has only
+   *     two rows now, ["widgets","apps"] (Bacem: "it goes by tab not
+   *     down" — the Live TV / Top picks / Games / Themes rows were
+   *     removed from Home; those sections open full from their tabs).
+   *     An old saved order still containing the removed rows is
+   *     filtered out in homeOrder(). (Widgets/apps move inside their
+   *     rows.)
    *   cemba_widgets — { order:[keys], items:{ key:{on,size} } }
    *   cemba_apps — { order:[names], items:{ name:{on} } }
    *   cemba_wx — weather cache { t, data } (30 min, Open-Meteo).
    * Theme stays under the plain key "theme" (Android preference key). */
-  var HOME_ROWS_DEFAULT = ["widgets", "apps", "livetv", "picks", "games", "themes"];
+  var HOME_ROWS_DEFAULT = ["widgets", "apps"];
   var WX_URL = "https://api.open-meteo.com/v1/forecast?latitude=43.4516&longitude=-80.4925&current=temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m,surface_pressure&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=America%2FToronto";
   function loadJson(key, fallback) { try { var v = localStorage.getItem(key); if (v) return JSON.parse(v); } catch (e) {} return fallback; }
   function saveJson(key, obj) { try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) {} }
@@ -1386,6 +1322,15 @@
     }
     return out;
   }
+  /* Known brand logo for an app name (0.3.6, img/app-logos/) — looked
+   * up in the curated lists so runtime-discovered apps get their logo
+   * too. Returns the logo path or null; custom apps keep initials. */
+  function appLogoFor(name) {
+    var i;
+    for (i = 0; i < CEMBA_TIZEN_APPS.length; i++) if (CEMBA_TIZEN_APPS[i].name === name && CEMBA_TIZEN_APPS[i].logo) return CEMBA_TIZEN_APPS[i].logo;
+    for (i = 0; i < CEMBA_ADDABLE_APPS.length; i++) if (CEMBA_ADDABLE_APPS[i].name === name && CEMBA_ADDABLE_APPS[i].logo) return CEMBA_ADDABLE_APPS[i].logo;
+    return null;
+  }
   function loadTvApps() {
     if (typeof tizen === "undefined" || !tizen.application || !tizen.application.getAppsInfo) return;
     try {
@@ -1400,7 +1345,9 @@
           if (!a || !a.id || !a.name) continue;
           if (a.id === "CembaHM001.CembaHome") continue;
           if (/tv-viewer/i.test(a.id) || /Service$|Daemon$/i.test(a.name)) continue;
-          apps.push({ name: a.name, id: a.id, alt: null, init: a.name.substring(0, 2).toUpperCase(), color: palette[apps.length % palette.length], verified: true, runtime: true });
+          /* Runtime apps are fresh objects — carry the known brand logo
+           * over by name (0.3.6), so a real TV list still shows logos. */
+          apps.push({ name: a.name, id: a.id, alt: null, init: a.name.substring(0, 2).toUpperCase(), color: palette[apps.length % palette.length], verified: true, runtime: true, logo: appLogoFor(a.name) || null });
         }
         apps.sort(function (x, y) { return x.name < y.name ? -1 : x.name > y.name ? 1 : 0; });
         state.tvApps = apps;
@@ -1538,11 +1485,6 @@
       }
     } catch (err) {}
     var cur = focused();
-    /* --- Tab bar keys: a tab OPENS its section full, like Android.
-     * Left/Right walks the tabs (and on to the Wi-Fi / Settings pills,
-     * which share the same row); Down or OK opens that section full;
-     * Up does nothing. Down on the Home tab enters the page instead
-     * (Manage pills first — the chain down into the widgets row). */
     /* --- Tab bar keys: a tab OPENS its section full, like Android.
      * The Wi-Fi / Settings pills share the row (class .tab, data-action
      * instead of data-tab): Down or OK runs their action, never a move
