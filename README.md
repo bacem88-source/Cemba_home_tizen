@@ -31,8 +31,8 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   (`.git`, user Bacem Sellami); the `.wgt` files and `previews/` are
   git-ignored — releases carry the `.wgt`, git carries the source.
 - **version.json** at the repo root carries the latest version, like
-  Android's: `{"versionCode":7,"versionName":"0.3.6","wgtUrl":"…/releases/download/v0.3.6/CembaHome-Tizen-0.3.6.wgt","notes":"…"}`.
-  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7 — bump the code on every
+  Android's: `{"versionCode":8,"versionName":"0.3.7","wgtUrl":"…/releases/download/v0.3.7/CembaHome-Tizen-0.3.7.wgt","notes":"…"}`.
+  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8 — bump the code on every
   release, or the app cannot tell a newer version apart.
 - **Automatic update check** (`js/app.js`, modelled on Android
   v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
@@ -55,16 +55,16 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   the new version; Bacem installs the new `.wgt` with Apps2Samsung,
   like now. (Android downloads and installs its APK itself; Tizen
   has no equivalent for a sideloaded web app.)
-- **Releases:** v0.3.1, v0.3.2, v0.3.3, v0.3.4 and v0.3.5 are all published
-  with their `.wgt` assets, verified by download (v0.3.5: tag v0.3.5,
-  Latest). 0.3.6's release is published separately (the parent does
+- **Releases:** v0.3.1, v0.3.2, v0.3.3, v0.3.4, v0.3.5 and v0.3.6 are all published
+  with their `.wgt` assets, verified by download (v0.3.6: tag v0.3.6,
+  Latest). 0.3.7's release is published separately (the parent does
   it in the browser); until then `version.json` points at a URL
   that 404s.
 - **Binary assets:** the GitHub push carries text files only
   (the connector that pushes to GitHub accepts UTF-8 text, not
   binary), so `icon.png`, `img/bg-*.jpg`, `img/logos/*.png` (125
   channel logos), `img/theme-bg/*.jpg` (26 theme photos) and
-  `img/app-logos/*.png` (7 app logos) are NOT in the GitHub repo —
+  `img/app-logos/*.png` (7 app logos) and `img/widget-stadium.jpg` are NOT in the GitHub repo —
   they are in the local git history and in the packaged `.wgt`.
   Anyone cloning the repo to build their own `.wgt` needs those
   files back in place (7 bg photos + 125 logos + 26 theme photos
@@ -72,6 +72,24 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   (`icon.png`, 512×512) — the Android version has the Android mark
   at the bottom instead of the Tizen mark; the two icons are built
   from the same violet lion C.
+
+## 0.3.7 — real app logos + hold-OK organise + corner weather + Matches today + Top movies & series (2026-11-30)
+
+Bacem, after testing 0.3.6 on the TV (photo): "Long press on app doesn't let me organise apss and the logos are not there ..somerhing is worng ...keep the original apps logs and yes i have the lates version" — then, on the photo: "Netflix wrrong logo and plutot as well not the exact same one and tizen tube has two first letters ect".
+
+What the photo proved: the TV's `getAppsInfo()` DOES return the real installed apps (Netflix, Pluto TV, Network status, RM service, AVControl, Add_Channels, AgingApp, App — "On this TV"), so the curated fallback list is replaced by the runtime list, and logos only survived by exact-name match. Two real causes: (1) all 7 `img/app-logos/` files were transparent marks, so the palette colour behind them showed through — Netflix's white N sat on a green palette circle, Pluto's yellow wordmark on teal; (2) the TV reports TizenTube under a different name (almost certainly "TizenTube Old"), so the exact match missed it and it fell back to "TT" initials. There was also NO long-press handling at all in `js/app.js`.
+
+1. **Opaque brand tiles.** All 7 logos are now complete opaque tiles (brand background included, 256 px, 204 KB total): Netflix = red N on black (the real app icon), Pluto TV = yellow-disc logo on black, YouTube = white play button + red triangle on red, Prime Video = white wordmark on Prime blue, Spotify = green disc + black waves, TizenTube = the project's own play-sphere on its light blue, Morph TV = the blue M from the official wordmark on dark navy. Same genuine marks as 0.3.6, composited onto their official brand colours — nothing invented or drawn. The render now fills the whole circle with the tile (`.app-logo` 150×150, `object-fit: cover`), so no palette colour can ever show through; `onerror` still falls back to initials.
+2. **Loose brand matching.** `brandForApp(name, id)` replaces the exact-name `appLogoFor()`: (1) app ID first — exact even when the TV renames the app; (2) normalised name (lowercase, no spaces/punctuation, trailing "old" stripped) — "TizenTube Old" now matches "TizenTube"; (3) starts-with with only a short tail ("old"/"app"/"tv"/digits). "YouTube Kids" deliberately does NOT match "YouTube" ("kids" is not an allowed tail). Matched apps also keep their brand colour as the fallback behind the tile. System apps (Network status, RM service, AVControl, Add_Channels, AgingApp, App) have no brand logos and keep initials — correct and expected. Question for Bacem (not decided): should obvious system/test apps be hidden from the row by default?
+3. **Long-press organise.** Holding OK on a focused app circle (~700 ms, keydown starts the hold, keyup resolves it, repeats while held do nothing) opens the Apps manager; a short press still launches the app. The held card shrinks slightly while held (`.holding`). Hint added to `row_apps_hint` in EN/FR/AR. Settings → Apps still works the same way.
+
+4. **Three new widgets, from Android v1.1 code 200 (his ask 2026-11-30, "With the new widgets").** Same build as the logo fix + long-press.
+   - **Corner weather block.** The big Weather card is gone from the widgets row (and from Settings → Widgets; old saved orders that still list it are skipped). The header's top-right corner now holds the compact block: sun glyph + temperature + Kitchener, divider, time + day/date — like his photo. Tapping it (OK or click) opens the full forecast screen: now, next 6 hours, whole week (same Open-Meteo source, its own 30-min cache, honest "unavailable" state, never invented). Up from the tab bar reaches the corner; Down returns to the Home tab.
+   - **Matches today widget.** Stadium card (`img/widget-stadium.jpg`, the same `bg_sport_1` as Android, 37 KB) with the next two matches, chevron; tap opens the full list grouped by league. Data from ESPN's free scoreboard API, no key, 9 leagues (Tunisian Ligue 1, CAF Champions League, Champions League, Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Europa League), live scores as they happen, Toronto kick-off times, "No matches available today" when empty, honest "unavailable" when ESPN is unreachable. Cached 30 min. Kids gets it too (Android rule).
+   - **Top movies & series widget.** Top trending titles from Tubi; tap opens the full list split into English and Arabic; tapping a title opens it in Tubi (the Tubi TV app if it is on the TV — its Samsung ID is from the homebridge list, unverified — else the title page in the Samsung browser, which lands on the exact title). The Arabic shelf is only what Tubi carries, so it can be short — the screen says so. Family-only: Tubi trending is not kids-filtered, so when the Kids profile lands it gets Matches but NOT this widget (Android rule, noted in `CEMBA_WIDGET_DEFS`).
+   - **The Tubi client is real now (js/tubi.js, ES5 port of Android Tubi.java).** The old Top picks tab did a bare GET with no token and always fell back to the Movies live channels. The new client does the two-step anonymous handshake (SHA-256 + HMAC-SHA256 implemented in JS, unit-tested against Python hashlib vectors — including the full signed token request) and caches the token + titles (6 h). The Top picks tab now shows real Tubi trending titles with posters, same fallback as before on any failure. TIZEN RISK, untested on the TV: a browser cannot set the Origin / Referer / Cookie headers, and if Tubi's account API refuses the .wgt origin (CORS) the handshake fails and everything falls back honestly — the TV test is the proof.
+   - Language keys: 234 → 263 per language, still equal (35 new, 6 dead weather strings deleted).
+   - Would-be .wgt size: ~3.1 MB (logos fix 204 KB + stadium 37 KB + tubi.js 18 KB).
 
 ## 0.3.6 — Home ends after Your apps + real app logos + HDMI sleeping-stick fix + player hides the top bar (2026-11-30)
 

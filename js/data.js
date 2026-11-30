@@ -5808,11 +5808,33 @@ var CEMBA_THEMES = [
  *   morph-tv.com. Apps with no logo field keep coloured initials.
  *   The <img> hides itself on error so a missing file falls back to
  *   the initials, never a broken circle (same pattern as channel logos). */
+/* Widgets on Home (0.3.7: the big Weather card is gone — it lives in
+ * the header corner block now, like Android v1.1; an old saved order
+ * that still lists "weather" is skipped because there is no def for
+ * it any more. Matches today + Top movies & series are new, from
+ * Android v1.1 code 200. toppicks is FAMILY-ONLY: Tubi trending is
+ * not kids-filtered, so when the Kids profile lands it gets Matches
+ * but NOT toppicks — mirror the Android rule, do not add it to a
+ * Kids order. */
 var CEMBA_WIDGET_DEFS = [
- { key: "weather", name: "Weather", sub: "Kitchener · Open-Meteo" },
  { key: "sun", name: "Sun", sub: "Sunrise & sunset · Kitchener" },
  { key: "clock", name: "Clock", sub: "Time & date" },
- { key: "nowplaying", name: "Now Playing", sub: "What is playing now" }
+ { key: "nowplaying", name: "Now Playing", sub: "What is playing now" },
+ { key: "matches", name: "Matches today", sub: "Today's football · ESPN" },
+ { key: "toppicks", name: "Top movies & series", sub: "Trending · Tubi" }
+];
+/* Football leagues for the Matches widget (Android Matches.java,
+ * ESPN scoreboard slugs, same order). */
+var CEMBA_MATCH_LEAGUES = [
+ { slug: "tun.1", name: "Tunisian Ligue 1" },
+ { slug: "caf.champions", name: "CAF Champions League" },
+ { slug: "uefa.champions", name: "Champions League" },
+ { slug: "eng.1", name: "Premier League" },
+ { slug: "esp.1", name: "La Liga" },
+ { slug: "ita.1", name: "Serie A" },
+ { slug: "ger.1", name: "Bundesliga" },
+ { slug: "fra.1", name: "Ligue 1" },
+ { slug: "uefa.europa", name: "Europa League" }
 ];
 var CEMBA_TIZEN_APPS = [
  { name: "YouTube", id: "111299001912", alt: "9Ur5IzDKqV.TizenYouTube", init: "YT", color: "#C62828", verified: false, logo: "img/app-logos/youtube.png" },

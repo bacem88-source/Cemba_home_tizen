@@ -14,13 +14,23 @@
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
 <script src="js/data.js"></script>
 <script src="js/lang.js"></script>
+<script src="js/tubi.js"></script>
 <script src="js/app.js"></script>
 </head>
 <body>
 <div id="app">
   <header id="topbar">
     <div class="brand">CEMBA <span>HOME</span></div>
-    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.6 &middot; <span id="clock"></span></div>
+    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.7</div>
+    <!-- Corner block (0.3.7, Android v1.1): weather icon + temp +
+         Kitchener, divider, time + day/date — like his photo. Tap (OK)
+         opens the full forecast. The big Weather card is gone. -->
+    <div id="corner" class="focusable" data-row="-1" data-col="0" tabindex="0">
+      <span id="corner-wx-icon">&#9728;</span>
+      <span class="corner-wx"><span id="corner-wx-temp">--&deg;</span><span id="corner-wx-city">Kitchener</span></span>
+      <span class="corner-div"></span>
+      <span class="corner-time"><span id="clock">--:--</span><span id="corner-date"></span></span>
+    </div>
   </header>
 
   <!-- STICKY TAB BAR — like Android Cemba Home. A tab OPENS its section
@@ -183,6 +193,36 @@
     <div id="wifi-rows" class="settings-rows"></div>
     <div class="hint" data-i18n="wifi_hint">Up / Down to pick &nbsp;&middot;&nbsp; OK to open &nbsp;&middot;&nbsp; Back for home</div>
     <div class="note" data-i18n="wifi_manual">On the TV remote you can also open it by hand: Settings &rarr; General &rarr; Network.</div>
+  </section>
+
+  <!-- FORECAST — opened by tapping the header corner block. Now,
+       next hours, whole week — like Android WeatherActivity. -->
+  <section id="screen-forecast" class="screen hidden">
+    <h1><span data-i18n="forecast_title">Forecast</span> <span class="badge-src">Kitchener, Ontario</span></h1>
+    <div id="forecast-big" class="forecast-big">&hellip;</div>
+    <div id="forecast-body" class="forecast-body"></div>
+    <div class="hint" data-i18n="forecast_hint">Up / Down to read &nbsp;&middot;&nbsp; Back for home</div>
+  </section>
+
+  <!-- MATCHES TODAY — opened by tapping the Matches widget. Full list
+       grouped by league, Toronto kick-off times, live scores. -->
+  <section id="screen-matches" class="screen hidden">
+    <h1 data-i18n="matches_title">Matches today</h1>
+    <p class="sub" id="matches-status">Loading matches&hellip;</p>
+    <div id="matches-list" class="mgr-rows"></div>
+    <div class="hint" data-i18n="matches_hint">Up / Down to read &nbsp;&middot;&nbsp; Back for home</div>
+  </section>
+
+  <!-- TOP MOVIES & SERIES — opened by tapping the Top movies widget.
+       Tubi trending, split into English and Arabic. A title opens in
+       Tubi (the Tubi app if it is on the TV, else the title page in
+       the browser). The Arabic shelf is what Tubi carries, so it can
+       be short. -->
+  <section id="screen-movies" class="screen hidden">
+    <h1 data-i18n="movies_title">Top movies &amp; series</h1>
+    <p class="sub" id="movies-status">Loading top picks&hellip;</p>
+    <div id="movies-list" class="mgr-rows"></div>
+    <div class="hint" data-i18n="movies_hint">Up / Down to pick a title &nbsp;&middot;&nbsp; OK opens it in Tubi &nbsp;&middot;&nbsp; Back for home</div>
   </section>
 
   <!-- PLAYER -->

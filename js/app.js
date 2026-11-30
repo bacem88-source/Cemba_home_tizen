@@ -1,4 +1,4 @@
-/* Cemba Home — Tizen prototype 0.3.6 (0.3.3 + replicate-Android: AVPlay video, logos, full tabs, theme photos, widget settings under Settings, circles, apps add/organise):
+/* Cemba Home — Tizen prototype 0.3.7 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets):
  * package CembaHM001 / id CembaHM001.CembaHome — the reverse-DNS ID was
  * invalid for .wgt; the minimal test .wgt with the same package installed
  * on the UN43NU6900. See config.xml.)
@@ -18,7 +18,6 @@
  */
 (function () {
   var DESK_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-  var TUBI_BROWSE = "https://tensor-cdn.production-public.tubi.io/api/v8/homescreen";
   var TIZENTUBE_APP_ID = null; /* TIZEN: TizenTube Old app id on this TV — TO CONFIRM on the TV, do not guess. */
 
   var state = { screen: "home", cat: 0, search: null, current: null, triedAlt: false, backArm: false, activeTab: "home", update: null };
@@ -183,8 +182,8 @@
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 7; /* 0.3.5 was 6, 0.3.6 is 7 — bump on every release */
-  var APP_VERSION_NAME = "0.3.6";
+  var APP_VERSION_CODE = 8; /* 0.3.6 was 7, 0.3.7 is 8 — bump on every release */
+  var APP_VERSION_NAME = "0.3.7";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -420,12 +419,22 @@
     if (node.getAttribute("data-play") !== null) { playChannel(JSON.parse(node.getAttribute("data-play"))); return; }
     if (node.getAttribute("data-theme")) { saveTheme(node.getAttribute("data-theme")); renderThemes(); if (state.screen === "home") renderHome(); toast(t("theme_applied", { name: themeByKey(node.getAttribute("data-theme")).name })); return; }
     if (node.getAttribute("data-app") !== null) { launchApp(JSON.parse(node.getAttribute("data-app"))); return; }
+    if (node.getAttribute("data-tubi") !== null) { openTubiTitle(node.getAttribute("data-tubi")); return; }
+    /* Widget cards (0.3.7): the Matches / Top movies cards have click
+     * listeners, but the TV is remote-only — Enter must do the same. */
+    if (node.getAttribute("data-widget")) {
+      var wk = node.getAttribute("data-widget");
+      if (wk === "matches") { showScreen("matches"); return; }
+      if (wk === "toppicks") { showScreen("movies"); return; }
+      if (wk === "nowplaying") { if (state.current) { showScreen("player"); } else { toast(t("toast_nothing_playing")); } return; }
+      return;
+    }
     if (node.getAttribute("data-action")) { runAction(node.getAttribute("data-action"), node); return; }
   }
 
   /* ---------- screens ---------- */
   function showScreen(name) {
-    var names = ["home", "livetv", "picks", "games", "themes", "player", "widgets", "apps", "settings", "wifi", "readme", "photos"], i;
+    var names = ["home", "livetv", "picks", "games", "themes", "player", "widgets", "apps", "settings", "wifi", "readme", "photos", "forecast", "matches", "movies"], i;
     /* A stale deep link (a screen that no longer exists) must land on
      * Home, not throw on a missing section. */
     if (names.indexOf(name) < 0) name = "home";
@@ -436,7 +445,7 @@
      * tab, and so on. Managers, Settings and Wi-Fi keep the tab that
      * was active when they opened; the Wi-Fi / Settings pill itself
      * fills with the theme accent while its screen is open. */
-    var tabForScreen = { home: "home", livetv: "livetv", picks: "picks", games: "games", themes: "themes", widgets: "home", apps: "home", settings: state.activeTab, wifi: state.activeTab, readme: state.activeTab, photos: state.activeTab, player: state.activeTab };
+    var tabForScreen = { home: "home", livetv: "livetv", picks: "picks", games: "games", themes: "themes", widgets: "home", apps: "home", settings: state.activeTab, wifi: state.activeTab, readme: state.activeTab, photos: state.activeTab, forecast: state.activeTab, matches: state.activeTab, movies: state.activeTab, player: state.activeTab };
     setActiveTab(tabForScreen[name] || "home");
     var wp = $("pill-wifi"); if (wp) wp.classList.toggle("selected", name === "wifi");
     var sp = $("pill-settings"); if (sp) sp.classList.toggle("selected", name === "settings");
@@ -451,6 +460,9 @@
     if (name === "wifi") renderWifi();
     if (name === "readme") renderReadme();
     if (name === "photos") renderPhotos();
+    if (name === "forecast") renderForecast();
+    if (name === "matches") renderMatches();
+    if (name === "movies") renderMovies();
     if (name === "livetv") {
       /* Focus the category actually shown, not the first row. */
       var catNodes = $("cat-list").querySelectorAll(".focusable");
@@ -530,8 +542,9 @@
       card.setAttribute("data-app", JSON.stringify({ id: a.id, alt: a.alt || null, name: a.name }));
       var init = el("div", "app-init"); init.style.background = a.color;
       if (a.logo) {
-        /* Real brand mark inside the circle; a missing file falls back
-         * to the initials, never a broken circle. */
+        /* Opaque brand tile (0.3.7): the tile fills the whole circle,
+         * so no palette colour can ever show through. A missing file
+         * falls back to the initials, never a broken circle. */
         var limg = document.createElement("img");
         limg.className = "app-logo"; limg.src = a.logo; limg.alt = "";
         limg.onerror = function () { this.style.display = "none"; var t2 = this.parentNode.querySelector(".app-init-text"); if (t2) t2.style.display = ""; };
@@ -667,17 +680,41 @@
     picksLoaded = true;
     var status = $("picks-status"), row = $("picks-row"), info = $("picks-info");
     status.textContent = t("picks_loading");
-    /* The Android app calls the Tubi web API with an anonymous device
-     * token (two-step HMAC handshake, Tubi.java) and caches the
-     * homescreen for 6 hours, max 30 titles. A bare GET has no token,
-     * so this attempt is expected to fail here — it proves the wiring
-     * and falls back to real data instead of inventing titles. */
-    fetch(TUBI_BROWSE + "?group_start=0&group_size=7&contents_limit=10&is_kids_mode=false").then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    }).then(function () {
+    /* Real Tubi trending titles via the anonymous handshake (js/tubi.js,
+     * ported from Android Tubi.java). Any failure falls back to the
+     * Movies live channels — never blank, never invented titles. */
+    fetchTubiTitles().then(function (st) {
+      if (!st.ok || !st.list.length) {
+        status.textContent = t("picks_unavail", { e: "empty" });
+        renderPickFallback(null);
+        return;
+      }
       status.textContent = t("picks_loaded");
-      renderPickFallback(t("picks_info_note"));
+      row.innerHTML = "";
+      st.list.forEach(function (tt, i) {
+        var p = el("div", "pick focusable");
+        p.setAttribute("data-row", "0"); p.setAttribute("data-col", String(i));
+        p.setAttribute("data-tubi", tt.id);
+        var art = el("div", "pick-art");
+        var imgUrl = tt.landscape || tt.poster;
+        if (imgUrl) {
+          var pimg = document.createElement("img");
+          pimg.className = "pick-logo"; pimg.src = imgUrl; pimg.alt = "";
+          pimg.onerror = function () { this.style.display = "none"; var t3 = this.parentNode.querySelector(".pick-art-text"); if (t3) t3.style.display = ""; };
+          art.appendChild(pimg);
+          var ptx = el("span", "pick-art-text", tt.title.substring(0, 2).toUpperCase()); ptx.style.display = "none";
+          art.appendChild(ptx);
+        } else {
+          art.appendChild(el("span", "pick-art-text", tt.title.substring(0, 2).toUpperCase()));
+        }
+        p.appendChild(art);
+        p.appendChild(el("div", "pick-name", tt.title));
+        p.appendChild(el("div", "pick-sub", (tt.year > 0 ? tt.year + " · " : "") + (isMovieTitle(tt) ? t("movies_movie") : t("movies_series"))));
+        p.addEventListener("click", function () { openTubiTitle(this.getAttribute("data-tubi")); });
+        row.appendChild(p);
+      });
+      info.textContent = t("picks_info") + " " + t("picks_info_note");
+      setFocus(row.querySelector(".focusable"));
     }).catch(function (e) {
       status.textContent = t("picks_unavail", { e: String(e && e.message || e) });
       renderPickFallback(null);
@@ -1189,8 +1226,19 @@
   function widgetDef(key) { var i; for (i = 0; i < CEMBA_WIDGET_DEFS.length; i++) if (CEMBA_WIDGET_DEFS[i].key === key) return CEMBA_WIDGET_DEFS[i]; return null; }
   function widgetPrefs() {
     var p = loadJson("cemba_widgets", null);
-    if (!p || !p.order || !p.items) return { order: ["weather", "sun", "clock", "nowplaying"], items: { weather: { on: true, size: 1 }, sun: { on: true, size: 1 }, clock: { on: true, size: 0 }, nowplaying: { on: true, size: 1 } } };
+    /* 0.3.7 default order: Sun, Clock, Now Playing, Matches today, Top
+     * movies & series. Weather is NOT here any more — it lives in the
+     * header corner block; an old saved order that still lists it is
+     * skipped in renderWidgetsRow (no widget def for "weather"). */
+    if (!p || !p.order || !p.items) return { order: ["sun", "clock", "nowplaying", "matches", "toppicks"], items: { sun: { on: true, size: 1 }, clock: { on: true, size: 0 }, nowplaying: { on: true, size: 1 }, matches: { on: true, size: 1 }, toppicks: { on: true, size: 1 } } };
     return p;
+  }
+  /* True when a widget is in the saved order and switched on — boot
+   * only fetches Matches / Tubi titles when their card is on Home. */
+  function widgetOn(key) {
+    var p = widgetPrefs();
+    if (p.order.indexOf(key) < 0) return false;
+    return !p.items[key] || p.items[key].on;
   }
   function appPrefs() {
     var p = loadJson("cemba_apps", null), names = [], items = {}, i;
@@ -1237,7 +1285,7 @@
   }
   function fetchWeather() {
     var cached = loadJson("cemba_wx", null);
-    if (cached && cached.t && (Date.now() - cached.t) < 1800000 && cached.data) { state.wx = cached.data; if (state.screen === "home") renderHome(); return; }
+    if (cached && cached.t && (Date.now() - cached.t) < 1800000 && cached.data) { state.wx = cached.data; updateCorner(); if (state.screen === "home") renderHome(); return; }
     fetch(WX_URL).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (j) {
       var cur = j.current, d = j.daily, rise = d.sunrise[0], set = d.sunset[0];
       var lenMin = Math.round((new Date(set).getTime() - new Date(rise).getTime()) / 60000);
@@ -1246,24 +1294,363 @@
         wind: cur.wind_speed_10m, hum: cur.relative_humidity_2m,
         rise: fmtClock(rise), set: fmtClock(set), dayLenMin: lenMin };
       saveJson("cemba_wx", { t: Date.now(), data: state.wx });
+      updateCorner();
       if (state.screen === "home") renderHome();
-    }).catch(function () { state.wx = null; if (state.screen === "home") renderHome(); });
+    }).catch(function () { state.wx = null; updateCorner(); if (state.screen === "home") renderHome(); });
   }
+  /* Header corner block (0.3.7, Android v1.1): sun glyph + temp +
+   * Kitchener, divider, time + date. The glyph is a text character
+   * (like the Sun widget's ☀) — no image to fail. */
+  function wxGlyph(code) {
+    if (code === 0 || code === 1) return "☀";
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "❄";
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "☂";
+    return "☁";
+  }
+  function updateCorner() {
+    var icon = $("corner-wx-icon"), temp = $("corner-wx-temp");
+    if (!icon || !temp) return;
+    if (state.wx) { icon.textContent = wxGlyph(state.wx.code); temp.textContent = state.wx.temp + "°"; }
+    else { icon.textContent = "☀"; temp.textContent = "--°"; }
+  }
+
+  /* ---------- Toronto time (no Intl dependency — the TV may lack
+   * locale data, and the sandbox has none either). DST: second Sunday
+   * in March to first Sunday in November, 2am local = 07:00 UTC. */
+  function torontoOffsetMin(d) {
+    var y = d.getUTCFullYear();
+    function nthSunday(month, n) {
+      var first = new Date(Date.UTC(y, month, 1));
+      var day = 1 + ((7 - first.getUTCDay()) % 7) + (n - 1) * 7;
+      return new Date(Date.UTC(y, month, day, 7, 0, 0)).getTime();
+    }
+    var t = d.getTime();
+    return (t >= nthSunday(2, 2) && t < nthSunday(10, 1)) ? -240 : -300;
+  }
+  function torontoParts(ms) {
+    var d = new Date(ms), t = new Date(ms + torontoOffsetMin(d) * 60000);
+    return { y: t.getUTCFullYear(), m: t.getUTCMonth(), day: t.getUTCDate(), hh: t.getUTCHours(), mm: t.getUTCMinutes() };
+  }
+  function torontoDay(ms) {
+    var p = torontoParts(ms);
+    return p.y + "-" + (p.m + 1 < 10 ? "0" : "") + (p.m + 1) + "-" + (p.day < 10 ? "0" : "") + p.day;
+  }
+  function torontoTime(ms) {
+    var p = torontoParts(ms);
+    return (p.hh < 10 ? "0" : "") + p.hh + ":" + (p.mm < 10 ? "0" : "") + p.mm;
+  }
+
+  /* ---------- Matches today (0.3.7, Android Matches.java) ----------
+   * ESPN's free scoreboard API, no key, 9 leagues in parallel, kept
+   * to today's Toronto date, sorted by kick-off. A league that fails
+   * is skipped — a partial list beats nothing. Cached 30 min. */
+  var MATCHES_URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/";
+  var matchesLoading = false;
+  function matchLine(m) {
+    if (m.live || m.done) {
+      var hs = m.homeScore >= 0 ? String(m.homeScore) : "?";
+      var as = m.awayScore >= 0 ? String(m.awayScore) : "?";
+      return m.home + " " + hs + " - " + as + " " + m.away + (m.live ? "  " + t("matches_live") : "");
+    }
+    return m.home + " vs " + m.away + "  " + m.time;
+  }
+  function parseLeague(j, leagueName, out) {
+    if (!j || !j.events) return;
+    var today = torontoDay(Date.now()), i, e, ms, st, state, m, comps, teams, k, comp, team, nm, sc;
+    for (i = 0; i < j.events.length; i++) {
+      e = j.events[i];
+      if (!e.date) continue;
+      ms = Date.parse(e.date);
+      if (isNaN(ms) || torontoDay(ms) !== today) continue;
+      st = (e.status && e.status.type) || {};
+      state = st.state || "";
+      m = { home: "", away: "", league: leagueName, detail: st.detail || "", time: torontoTime(ms),
+        homeScore: -1, awayScore: -1, live: state === "in", done: state === "post", kickoffMs: ms };
+      comps = e.competitions;
+      if (comps && comps.length) {
+        teams = comps[0].competitors || [];
+        for (k = 0; k < teams.length; k++) {
+          comp = teams[k]; team = comp.team || {};
+          nm = team.shortDisplayName || team.displayName || "";
+          /* ESPN scores arrive as strings ("2"), not numbers. */
+          sc = parseInt(comp.score, 10); if (isNaN(sc)) sc = -1;
+          if (comp.homeAway === "home") { m.home = nm; m.homeScore = sc; }
+          else { m.away = nm; m.awayScore = sc; }
+        }
+      }
+      if (!m.home || !m.away) continue;
+      out.push(m);
+    }
+  }
+  function fetchMatches() {
+    if (state.matches || matchesLoading) return;
+    var cached = loadJson("cemba_matches", null);
+    if (cached && cached.t && (Date.now() - cached.t) < 1800000 && cached.data) {
+      state.matches = cached.data;
+      if (state.screen === "home") renderHome();
+      return;
+    }
+    matchesLoading = true;
+    var done = 0, failed = 0, out = [], total = CEMBA_MATCH_LEAGUES.length;
+    CEMBA_MATCH_LEAGUES.forEach(function (lg) {
+      fetch(MATCHES_URL + lg.slug + "/scoreboard", { headers: { "Accept": "application/json" } })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (j) { parseLeague(j, lg.name, out); })
+        .catch(function () { failed++; })
+        .then(function () {
+          done++;
+          if (done < total) return;
+          matchesLoading = false;
+          out.sort(function (a, b) { return a.kickoffMs - b.kickoffMs; });
+          state.matches = { ok: failed < total, list: out };
+          saveJson("cemba_matches", { t: Date.now(), data: state.matches });
+          if (state.screen === "home") renderHome();
+          if (state.screen === "matches") renderMatches();
+        });
+    });
+  }
+
+  /* ---------- Top movies & series (0.3.7, Android TopPicksActivity)
+   * Real Tubi trending titles via the anonymous handshake (js/tubi.js,
+   * ported from Android Tubi.java). One shared loader: the widget, the
+   * Movies screen and the Top picks tab all read state.tubiTitles. */
+  var tubiLoading = null;
+  function isMovieTitle(tt) {
+    if (tt.detailed_type === "movie") return true;
+    if (tt.detailed_type === "series" || tt.detailed_type === "sports_event") return false;
+    return tt.type === "v";
+  }
+  function topTitleLine(list, idx) {
+    if (!list || idx >= list.length) return "";
+    var tt = list[idx];
+    if (!tt || !tt.title) return "";
+    return tt.title + (tt.year > 0 ? " (" + tt.year + ")" : "") + (isMovieTitle(tt) ? "" : "  -  " + t("movies_series"));
+  }
+  function fetchTubiTitles() {
+    if (state.tubiTitles) return Promise.resolve(state.tubiTitles);
+    if (tubiLoading) return tubiLoading;
+    if (typeof TubiClient === "undefined") {
+      state.tubiTitles = { ok: false, list: [] };
+      return Promise.resolve(state.tubiTitles);
+    }
+    /* Android parity: the widget and the Top picks screen both fetch
+     * with moviesOnly=false (MainActivity:6537, TopPicksActivity:38) —
+     * series included, like the "Top movies & series" name says. */
+    tubiLoading = TubiClient.fetchTitles(false, false).then(function (titles) {
+      state.tubiTitles = { ok: true, list: titles || [] };
+      tubiLoading = null;
+      if (state.screen === "home") renderHome();
+      if (state.screen === "movies") renderMovies();
+      return state.tubiTitles;
+    }).catch(function () {
+      state.tubiTitles = { ok: false, list: [] };
+      tubiLoading = null;
+      if (state.screen === "home") renderHome();
+      if (state.screen === "movies") renderMovies();
+      return state.tubiTitles;
+    });
+    return tubiLoading;
+  }
+  /* A title opens in Tubi: the Tubi TV app if it is on this TV (its
+   * Samsung ID is from the homebridge list — unverified, so a failed
+   * launch falls back to the title's page in the Samsung browser,
+   * which lands on the exact title). */
+  var TUBI_APP_ID = "3201504001965";
+  function openTubiTitle(id) {
+    if (typeof tizen !== "undefined" && tizen.application && tizen.application.launch) {
+      try {
+        tizen.application.launch(TUBI_APP_ID, function () {}, function () {
+          try { window.open(TubiClient.movieUrl(id), "_blank"); } catch (e2) { toast(t("toast_tubi_fail")); }
+        });
+        return;
+      } catch (e) {}
+    }
+    toast(t("toast_tubi_preview"));
+  }
+
+  /* ---------- Forecast screen (0.3.7, Android WeatherActivity) -----
+   * Now, next hours, whole week. Same Open-Meteo source as the corner
+   * block, its own 30-min cache — a temperature is never invented. */
+  var FC_URL = "https://api.open-meteo.com/v1/forecast?latitude=43.4516&longitude=-80.4925&hourly=temperature_2m&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=America%2FToronto";
+  var forecastLoading = false;
+  function fmtDayShort(d) {
+    var loc = langCode() === "fr" ? "fr-CA" : langCode() === "ar" ? "ar" : "en-CA";
+    try {
+      var s = d.toLocaleDateString(loc, { weekday: "short" });
+      if (s && s.length > 1) return s;
+    } catch (e) {}
+    return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()];
+  }
+  function fetchForecast() {
+    if (forecastLoading) return;
+    var cached = loadJson("cemba_forecast", null);
+    if (cached && cached.t && (Date.now() - cached.t) < 1800000 && cached.data) {
+      state.forecast = cached.data;
+      renderForecastBody();
+      return;
+    }
+    forecastLoading = true;
+    fetch(FC_URL).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (j) {
+        forecastLoading = false;
+        state.forecast = j;
+        saveJson("cemba_forecast", { t: Date.now(), data: j });
+        renderForecastBody();
+      }).catch(function () {
+        forecastLoading = false;
+        state.forecast = null;
+        renderForecastBody();
+      });
+  }
+  function renderForecast() {
+    var big = $("forecast-big");
+    if (state.wx) big.textContent = state.wx.temp + "°  " + t(state.wx.label);
+    else big.textContent = "—°";
+    if (state.forecast) renderForecastBody();
+    else { $("forecast-body").textContent = t("forecast_loading"); fetchForecast(); }
+  }
+  function renderForecastBody() {
+    var body = $("forecast-body");
+    if (!body) return;
+    var j = state.forecast;
+    if (!j || !j.hourly || !j.hourly.time || !j.daily || !j.daily.time) { body.textContent = t("forecast_unavail"); return; }
+    var sb = "";
+    var hi = state.wx ? state.wx.hi : Math.round(j.daily.temperature_2m_max[0]);
+    var lo = state.wx ? state.wx.lo : Math.round(j.daily.temperature_2m_min[0]);
+    sb += t("forecast_today", { hi: hi, lo: lo }) + "\n\n";
+    /* Next hours: hourly times are Toronto local ("2026-11-30T13:00");
+     * match them against the Toronto clock, not the sandbox clock. */
+    var nowP = torontoParts(Date.now()), today = torontoDay(Date.now()), i, start = -1;
+    for (i = 0; i < j.hourly.time.length; i++) {
+      var ht = j.hourly.time[i];
+      if (ht.substring(0, 10) === today && parseInt(ht.substring(11, 13), 10) >= nowP.hh) { start = i; break; }
+    }
+    sb += t("forecast_hours") + "\n";
+    if (start < 0) start = 0;
+    for (i = start; i < Math.min(start + 6, j.hourly.time.length); i++) {
+      sb += j.hourly.time[i].substring(11, 16) + "    " + Math.round(j.hourly.temperature_2m[i]) + "°\n";
+    }
+    sb += "\n" + t("forecast_week") + "\n";
+    for (i = 0; i < Math.min(7, j.daily.time.length); i++) {
+      var parts = j.daily.time[i].split("-");
+      var dd = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      sb += fmtDayShort(dd) + "    " + t("forecast_hl", { hi: Math.round(j.daily.temperature_2m_max[i]), lo: Math.round(j.daily.temperature_2m_min[i]) })
+        + "    " + t(wxLabel(j.daily.weather_code[i])) + "\n";
+    }
+    body.textContent = sb;
+  }
+
+  /* ---------- Matches full screen ---------- */
+  function renderMatches() {
+    var status = $("matches-status"), list = $("matches-list");
+    if (!list) return;
+    list.innerHTML = "";
+    if (!state.matches) { status.textContent = t("matches_loading"); fetchMatches(); return; }
+    if (!state.matches.ok) { status.textContent = t("matches_unavail"); return; }
+    if (!state.matches.list.length) { status.textContent = t("matches_none"); return; }
+    status.textContent = t("matches_count", { n: state.matches.list.length });
+    /* Grouped by league (Android MatchesActivity), in the league order
+     * of CEMBA_MATCH_LEAGUES; kick-off order inside each league. The
+     * widget keeps the global kick-off order (next two) — only this
+     * full screen groups. */
+    var ri = 0, li, lg, j, ms, m, row, left;
+    for (li = 0; li < CEMBA_MATCH_LEAGUES.length; li++) {
+      lg = CEMBA_MATCH_LEAGUES[li];
+      ms = [];
+      for (j = 0; j < state.matches.list.length; j++) if (state.matches.list[j].league === lg.name) ms.push(state.matches.list[j]);
+      if (!ms.length) continue;
+      list.appendChild(el("div", "mgr-add-title", lg.name.toUpperCase()));
+      for (j = 0; j < ms.length; j++) {
+        m = ms[j];
+        row = el("div", "row focusable");
+        row.setAttribute("data-row", String(ri)); row.setAttribute("data-col", "0");
+        left = el("div");
+        left.appendChild(el("div", "row-title", matchLine(m)));
+        left.appendChild(el("div", "row-sub", m.league + (m.live ? " · " + t("matches_live") : m.done && m.detail ? " · " + m.detail : "")));
+        row.appendChild(left);
+        list.appendChild(row);
+        ri++;
+      }
+    }
+  }
+
+  /* ---------- Top movies & series full screen ---------- */
+  function renderMovies() {
+    var status = $("movies-status"), list = $("movies-list");
+    if (!list) return;
+    list.innerHTML = "";
+    if (!state.tubiTitles) { status.textContent = t("movies_loading"); fetchTubiTitles(); return; }
+    if (!state.tubiTitles.ok || !state.tubiTitles.list.length) { status.textContent = t("movies_none"); return; }
+    status.textContent = t("movies_count", { n: state.tubiTitles.list.length });
+    var en = [], ar = [], i, tt;
+    for (i = 0; i < state.tubiTitles.list.length; i++) {
+      tt = state.tubiTitles.list[i];
+      if (TubiClient.isArabic(tt)) ar.push(tt); else en.push(tt);
+    }
+    var ri = 0;
+    ri = moviesSection(list, t("movies_en"), en, ri);
+    ri = moviesSection(list, t("movies_ar"), ar, ri);
+    if (!ar.length) list.appendChild(el("div", "sub-dim", t("movies_ar_note")));
+  }
+  function moviesSection(list, name, titles, ri) {
+    list.appendChild(el("div", "mgr-add-title", name));
+    if (!titles.length) { list.appendChild(el("div", "sub-dim", t("movies_empty"))); return ri; }
+    var i, tt, row, left;
+    for (i = 0; i < titles.length; i++) {
+      tt = titles[i];
+      row = el("div", "row focusable");
+      row.setAttribute("data-row", String(ri)); row.setAttribute("data-col", "0");
+      row.setAttribute("data-tubi", tt.id);
+      left = el("div");
+      left.appendChild(el("div", "row-title", tt.title + (tt.year > 0 ? "  (" + tt.year + ")" : "")));
+      left.appendChild(el("div", "row-sub", (isMovieTitle(tt) ? t("movies_movie") : t("movies_series")) + (tt.genre ? " · " + tt.genre : "")));
+      row.appendChild(left);
+      row.addEventListener("click", function () { openTubiTitle(this.getAttribute("data-tubi")); });
+      list.appendChild(row);
+      ri++;
+    }
+    return ri;
+  }
+
   function widgetCard(def, size, ri, ci) {
     var card = el("div", "widget focusable " + sizeClass(size));
     card.setAttribute("data-row", String(ri)); card.setAttribute("data-col", String(ci)); card.setAttribute("data-hrow", "widgets");
     card.setAttribute("data-widget", def.key);
     card.appendChild(el("div", "w-cap", widgetName(def.key).toUpperCase()));
-    if (def.key === "weather") {
-      if (state.wx) {
-        card.appendChild(el("div", "w-big", state.wx.temp + "°"));
-        card.appendChild(el("div", "w-line", t(state.wx.label) + " · Kitchener"));
-        card.appendChild(el("div", "w-small-line", t("wind_line", { hi: state.wx.hi, lo: state.wx.lo, wind: state.wx.wind })));
+    if (def.key === "matches") {
+      /* Matches today (0.3.7, Android v1.1): stadium card, the next
+       * two matches (or "No matches available today"), chevron. Tap
+       * opens the full list by league. */
+      card.className += " widget-matches";
+      if (!state.matches) {
+        card.appendChild(el("div", "w-line", t("matches_loading")));
+      } else if (!state.matches.ok) {
+        card.appendChild(el("div", "w-line", t("matches_unavail")));
+        card.appendChild(el("div", "w-small-line", t("matches_check")));
+      } else if (!state.matches.list.length) {
+        card.appendChild(el("div", "w-line", t("matches_none")));
       } else {
-        card.appendChild(el("div", "w-big", "—°"));
-        card.appendChild(el("div", "w-line", t("weather_unavail")));
-        card.appendChild(el("div", "w-small-line", t("weather_check")));
+        card.appendChild(el("div", "w-line", matchLine(state.matches.list[0])));
+        if (state.matches.list.length > 1) card.appendChild(el("div", "w-small-line", matchLine(state.matches.list[1])));
       }
+      card.appendChild(el("div", "w-chev", ">"));
+      card.addEventListener("click", function () { showScreen("matches"); });
+    } else if (def.key === "toppicks") {
+      /* Top movies & series (0.3.7, Android v1.1): the top trending
+       * titles from Tubi. Tap opens the full list, English + Arabic. */
+      if (!state.tubiTitles) {
+        card.appendChild(el("div", "w-line", t("toppicks_loading")));
+      } else if (!state.tubiTitles.ok) {
+        card.appendChild(el("div", "w-line", t("toppicks_none")));
+        card.appendChild(el("div", "w-small-line", t("toppicks_check")));
+      } else if (!state.tubiTitles.list.length) {
+        card.appendChild(el("div", "w-line", t("toppicks_none")));
+      } else {
+        card.appendChild(el("div", "w-line", topTitleLine(state.tubiTitles.list, 0)));
+        if (state.tubiTitles.list.length > 1) card.appendChild(el("div", "w-small-line", topTitleLine(state.tubiTitles.list, 1)));
+      }
+      card.appendChild(el("div", "w-chev", ">"));
+      card.addEventListener("click", function () { showScreen("movies"); });
     } else if (def.key === "sun") {
       if (state.wx) {
         card.appendChild(el("div", "w-big", "☀ " + state.wx.rise));
@@ -1292,7 +1679,6 @@
       card.addEventListener("click", function () { if (state.current) { showScreen("player"); } else { toast(t("toast_nothing_playing")); } });
       return card;
     }
-    if (def.key === "weather") card.addEventListener("click", function () { fetchWeather(); toast(t("weather_refreshing")); });
     return card;
   }
 
@@ -1322,13 +1708,30 @@
     }
     return out;
   }
-  /* Known brand logo for an app name (0.3.6, img/app-logos/) — looked
-   * up in the curated lists so runtime-discovered apps get their logo
-   * too. Returns the logo path or null; custom apps keep initials. */
-  function appLogoFor(name) {
-    var i;
-    for (i = 0; i < CEMBA_TIZEN_APPS.length; i++) if (CEMBA_TIZEN_APPS[i].name === name && CEMBA_TIZEN_APPS[i].logo) return CEMBA_TIZEN_APPS[i].logo;
-    for (i = 0; i < CEMBA_ADDABLE_APPS.length; i++) if (CEMBA_ADDABLE_APPS[i].name === name && CEMBA_ADDABLE_APPS[i].logo) return CEMBA_ADDABLE_APPS[i].logo;
+  /* Brand entry for a TV-discovered app (0.3.7 fix): the TV reports
+   * apps under its own names ("TizenTube Old", "PlutoTV", ...), so the
+   * old exact-name match missed them and they fell back to initials.
+   * Matching is now: (1) app ID — exact even when the TV renames the
+   * app; (2) normalised name — lowercase, no spaces/punctuation,
+   * trailing "old" stripped; (3) one side starts with the other with
+   * only a short tail ("old"/"app"/"tv"/digits) — "YouTube Kids" must
+   * NOT match "YouTube", so "kids" is deliberately not in that list.
+   * Returns the curated entry (logo + brand colour) or null; custom
+   * and system apps keep initials. */
+  function normAppName(s) {
+    return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/old$/, "");
+  }
+  function brandForApp(name, id) {
+    var i, e, n = normAppName(name), en, tail;
+    var list = CEMBA_TIZEN_APPS.concat(CEMBA_ADDABLE_APPS);
+    if (id) for (i = 0; i < list.length; i++) { e = list[i]; if (e.id === id || (e.alt && e.alt === id)) return e; }
+    for (i = 0; i < list.length; i++) { e = list[i]; if (e.logo && normAppName(e.name) === n) return e; }
+    for (i = 0; i < list.length; i++) {
+      e = list[i]; if (!e.logo) continue;
+      en = normAppName(e.name);
+      if (n.indexOf(en) === 0) { tail = n.substring(en.length); if (/^(old|app|tv|[0-9]+)$/.test(tail)) return e; }
+      if (en.indexOf(n) === 0) { tail = en.substring(n.length); if (/^(old|app|tv|[0-9]+)$/.test(tail)) return e; }
+    }
     return null;
   }
   function loadTvApps() {
@@ -1345,9 +1748,13 @@
           if (!a || !a.id || !a.name) continue;
           if (a.id === "CembaHM001.CembaHome") continue;
           if (/tv-viewer/i.test(a.id) || /Service$|Daemon$/i.test(a.name)) continue;
-          /* Runtime apps are fresh objects — carry the known brand logo
-           * over by name (0.3.6), so a real TV list still shows logos. */
-          apps.push({ name: a.name, id: a.id, alt: null, init: a.name.substring(0, 2).toUpperCase(), color: palette[apps.length % palette.length], verified: true, runtime: true, logo: appLogoFor(a.name) || null });
+          /* Runtime apps are fresh objects — carry the known brand tile
+           * over (0.3.7: loose match by ID or name, so "TizenTube Old"
+           * still gets its logo). Matched apps also keep their brand
+           * colour as the fallback behind the tile; the rest keep a
+           * palette colour and initials. */
+          var brand = brandForApp(a.name, a.id);
+          apps.push({ name: a.name, id: a.id, alt: null, init: a.name.substring(0, 2).toUpperCase(), color: brand ? brand.color : palette[apps.length % palette.length], verified: true, runtime: true, logo: brand ? (brand.logo || null) : null });
         }
         apps.sort(function (x, y) { return x.name < y.name ? -1 : x.name > y.name ? 1 : 0; });
         state.tvApps = apps;
@@ -1391,7 +1798,7 @@
       row = el("div", "mgr-row" + (item.on ? "" : " off"));
       name = el("div", "mgr-name");
       name.appendChild(el("div", "mgr-title", widgetName(def.key)));
-      name.appendChild(el("div", "mgr-sub", widgetSub(def.key) + (def.key === "weather" ? t("refresh_30") : "")));
+      name.appendChild(el("div", "mgr-sub", widgetSub(def.key)));
       row.appendChild(name);
       row.appendChild(mgrButton("◀", "mgrw:move:-1:" + def.key, i, 0));
       row.appendChild(mgrButton(item.on ? t("on_label") : t("off_label"), "mgrw:toggle:" + def.key, i, 1, true));
@@ -1462,6 +1869,11 @@
     return order;
   }
   /* ---------- keys ---------- */
+  /* Long press on an app circle (0.3.7, like Android's long-press):
+   * holding OK ~700 ms opens the Apps manager; a short press still
+   * launches the app. The hold starts on keydown and resolves on
+   * keyup, so the repeats a held remote key sends do nothing. */
+  var holdCard = null, holdStart = 0;
   function onKey(e) {
     var k = e.keyCode;
     /* Capture phase + stopPropagation: on the TV the browser's own
@@ -1485,6 +1897,25 @@
       }
     } catch (err) {}
     var cur = focused();
+    /* --- Corner block (0.3.7): Up from the tab bar reaches it; Down
+     * returns to the Home tab; OK opens the forecast. Left/Right do
+     * nothing (single item). */
+    if (cur && cur.id === "corner") {
+      if (k === 40) { setFocus(tabEl("home")); e.preventDefault(); return; }
+      if (k === 13) { showScreen("forecast"); e.preventDefault(); return; }
+      if (k === 37 || k === 39 || k === 38) { e.preventDefault(); return; }
+    }
+    /* Long-press start: Enter on an app circle does NOT launch yet —
+     * the keyup decides (hold = organise, tap = launch). Repeats
+     * while held just re-enter here with holdCard already set. */
+    if (k === 13 && state.screen === "home" && cur && cur.getAttribute("data-hrow") === "apps") {
+      if (!holdCard) { holdCard = cur; holdStart = Date.now(); if (cur.classList) cur.classList.add("holding"); }
+      e.preventDefault(); return;
+    }
+    if (holdCard && k !== 13) { /* another key while holding: cancel the hold */
+      if (holdCard.classList) holdCard.classList.remove("holding");
+      holdCard = null; holdStart = 0;
+    }
     /* --- Tab bar keys: a tab OPENS its section full, like Android.
      * The Wi-Fi / Settings pills share the row (class .tab, data-action
      * instead of data-tab): Down or OK runs their action, never a move
@@ -1501,7 +1932,7 @@
         else runAction(cur.getAttribute("data-action"), cur);
         e.preventDefault(); return;
       }
-      if (k === 38) { e.preventDefault(); return; }
+      if (k === 38) { setFocus($("corner")); e.preventDefault(); return; }
     }
     if (cur && k === 38 && state.screen === "home" && cur.getAttribute("data-row") === "0") {
       setFocus(tabEl("home")); e.preventDefault(); return;
@@ -1515,18 +1946,33 @@
     else if (k === 415 || k === 10252 || k === 19) { togglePlayPause(); e.preventDefault(); }
     else if (k === 413) { if (state.screen === "player") { closePlayer(); showScreen("livetv"); } e.preventDefault(); }
   }
+  /* Keyup resolves a held OK on an app circle (see onKey): a long
+   * hold opens the Apps manager to organise, a short press launches
+   * the app as before. */
+  function onKeyUp(e) {
+    if (e.keyCode !== 13 || !holdCard) return;
+    var card = holdCard, held = Date.now() - holdStart;
+    holdCard = null; holdStart = 0;
+    if (card.classList) card.classList.remove("holding");
+    if (held >= 700) runAction("settings:apps", card);
+    else activate(card);
+  }
 
   /* ---------- boot ---------- */
   function tickClock() {
     var d = new Date(), h = d.getHours(), m = d.getMinutes();
     var t = (h < 10 ? "0" + h : h) + ":" + (m < 10 ? "0" + m : m);
-    $("clock").textContent = t;
+    var clock = $("clock");
+    if (clock) clock.textContent = t;
+    var cd = $("corner-date");
+    if (cd) cd.textContent = fmtDate(d);
     var nodes = document.querySelectorAll(".w-clock-time"), i;
     for (i = 0; i < nodes.length; i++) nodes[i].textContent = t;
   }
   function boot() {
     tickClock(); setInterval(tickClock, 30000);
     document.addEventListener("keydown", onKey, true); /* capture: see onKey */
+    document.addEventListener("keyup", onKeyUp, true); /* long-press resolve */
     /* Mouse/touch clicks on the sticky tab bar and Manage pills (D-pad
      * Enter uses onKey/activate() instead — both end up in the same
      * openTab/runAction). Tabs and pills live outside every .screen,
@@ -1560,7 +2006,15 @@
       var pa = appPrefs(); pa.order = ["Netflix", "YouTube", "Prime Video", "Spotify", "TizenTube", "Morph TV", "Pluto TV"]; state.appOrderOverride = pa.order;
     }
     fetchWeather();
+    updateCorner();
     loadTvApps();
+    /* 0.3.7 widgets: fetch only what is actually on Home (cached:
+     * matches 30 min, Tubi titles 6 h). */
+    if (widgetOn("matches")) fetchMatches();
+    if (widgetOn("toppicks")) fetchTubiTitles();
+    /* Corner block: tap (mouse) opens the forecast, like OK does. */
+    var corner = $("corner");
+    if (corner) corner.addEventListener("click", function () { showScreen("forecast"); });
     /* Update banner: tapping it opens Settings, where the
      * Check-for-updates row explains how to install the new .wgt
      * with Apps2Samsung. (The banner is not a D-pad focusable — the

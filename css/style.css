@@ -27,6 +27,23 @@ body {
 .brand span { color: var(--accent-bright); }
 .topmeta { font-size: 24px; color: #AFB4C8; }
 
+/* Header corner block (0.3.7, Android v1.1): weather icon + temp +
+   Kitchener, divider, time + day/date. Focusable — Up from the tab
+   bar reaches it, Down returns to the Home tab, OK opens the forecast. */
+#corner {
+  display: flex; align-items: center; gap: 0; cursor: pointer;
+  background: rgba(0,0,0,.25); border-radius: 16px; padding: 8px 16px;
+  border: 2px solid transparent;
+}
+#corner.focused { border-color: var(--accent-bright); box-shadow: 0 0 0 3px var(--accent-bright), 0 8px 30px rgba(0,0,0,.5); outline: none; }
+#corner-wx-icon { font-size: 44px; line-height: 1; margin-right: 12px; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+.corner-wx, .corner-time { display: flex; flex-direction: column; justify-content: center; }
+#corner-wx-temp { font-size: 30px; font-weight: bold; color: #fff; line-height: 1.1; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+#corner-wx-city { font-size: 15px; color: #BEC3CD; text-shadow: 0 2px 6px rgba(0,0,0,.8); }
+.corner-div { width: 2px; height: 52px; background: #788296; margin: 0 16px; }
+#corner .corner-time #clock { font-size: 40px; font-weight: bold; color: #fff; line-height: 1.05; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+#corner-date { font-size: 16px; color: #BEC3CD; text-shadow: 0 2px 6px rgba(0,0,0,.8); }
+
 /* ---- Sticky top tab bar (one page, like Android Cemba Home) ----
  * Lives outside every .screen, so it never scrolls away with Home.
  * Selected tab is filled with the current theme accent. */
@@ -263,6 +280,20 @@ body.playing #topbar, body.playing #tabbar-wrap { display: none !important; }
 .widget .w-line { font-size: 24px; color: #D5D8E8; margin-top: 8px; line-height: 1.35; }
 .widget .w-small-line { font-size: 21px; color: #AFB4C8; margin-top: 6px; }
 .widget.w-large .w-big { font-size: 64px; }
+.widget { position: relative; }
+/* Matches widget (0.3.7, Android v1.1): the stadium photo under a
+   dark shade, like his photo — same bg_sport_1 as Android. */
+.widget-matches {
+  background: linear-gradient(rgba(14,18,26,.72), rgba(14,18,26,.72)), url(../img/widget-stadium.jpg) center/cover;
+}
+.widget-matches .w-cap { color: #fff; }
+.w-chev {
+  position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
+  font-size: 40px; font-weight: bold; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8);
+}
+/* Forecast / Matches / Movies screens — rows reuse the .row card. */
+.forecast-big { font-size: 64px; font-weight: bold; margin: 18px 0 6px; }
+.forecast-body { font-size: 28px; line-height: 1.6; color: #DCE0EA; white-space: pre-line; max-width: 1200px; }
 
 /* Your apps row — circles like Android Cemba Home: the tile IS the
  * circle (brand colour with the real brand mark inside — img/app-logos/,
@@ -276,8 +307,10 @@ body.playing #topbar, body.playing #tabbar-wrap { display: none !important; }
   width: 150px; height: 150px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   font-size: 44px; font-weight: bold; color: #fff; margin: 0 auto 14px;
   border: 3px solid rgba(255,255,255,.25); overflow: hidden;
+  transition: transform .12s ease, opacity .12s ease;
 }
-.appcard .app-logo { width: 112px; height: 112px; object-fit: contain; }
+.appcard.holding .app-init { transform: scale(.93); opacity: .7; }
+.appcard .app-logo { width: 150px; height: 150px; object-fit: cover; border-radius: 50%; }
 .appcard .app-name { font-size: 27px; font-weight: bold; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
 .appcard .app-sub { font-size: 21px; color: #AFB4C8; margin-top: 6px; line-height: 1.3; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
 .appcard.focused { outline: none; box-shadow: none; transform: none; }
