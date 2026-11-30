@@ -1,4 +1,4 @@
-/* Cemba Home — Tizen prototype 0.3.9 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home; 0.3.9: Plex/Stremio/Tubi tiles, TizenTube-old matching fix):
+/* Cemba Home — Tizen prototype 0.3.10 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home; 0.3.9: Plex/Stremio/Tubi tiles, TizenTube-old matching fix; 0.3.10: Kids profile (PIN, timer + bedtime, calendar, 3 web games), Home-tab fix (OK always lands on Home), brand prefix matching (TizenTube-old v2.5.0, Morph Launcher) + auto-add/migration gated on a real tile):
  * package CembaHM001 / id CembaHM001.CembaHome — the reverse-DNS ID was
  * invalid for .wgt; the minimal test .wgt with the same package installed
  * on the UN43NU6900. See config.xml.)
@@ -7,10 +7,12 @@
  * literals, no optional chaining, no Array.find/includes.
  *
  * Screens: home | livetv | picks | games | themes | widgets | apps |
- * settings | wifi | player.
+ * settings | wifi | player | pin | grownups | kidsapps | timesup |
+ * calendar | caledit | birthday.
  * Deep links for the preview screenshots: ?screen=livetv&cat=1,
  * ?screen=games (first-open picker), ?screen=games&hdmi=1 (saved port),
- * ?screen=settings, ?screen=wifi.
+ * ?screen=settings, ?screen=wifi, ?screen=calendar&kids=1,
+ * ?screen=pin&kids=1, ?screen=timesup&kids=1, ?kids=1 (enter Kids).
  *
  * TIZEN API STUBS — every place the real TV API takes over from the
  * browser preview is marked "TIZEN:" and guarded with typeof checks,
@@ -18,9 +20,20 @@
  */
 (function () {
   var DESK_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-  var TIZENTUBE_APP_ID = null; /* TIZEN: TizenTube Old app id on this TV — TO CONFIRM on the TV, do not guess. */
+  /* TIZEN: TizenTube Old app id on this TV — NOT confirmed. Resolved
+   * 2026-11-30 from the public repo reisxd/TizenTube:
+   * standalone/config.xml (main, v2.1.1) declares app id
+   * "xvvl3S1TT1.TizenTubeStandalone", package "xvvl3S1TT1", widget
+   * id "https://tizentube.app", required_version 3.0 — but that is
+   * the NEWER standalone build, NOT the installed "TizenTube Old
+   * v2.5.0" (TizenTubeOld.wgt, for Tizen 3/4/5/5.5 per the repo's
+   * docs/README.md; no v2.5.0 tag exists in the repo). Do NOT wire
+   * the standalone id here: it would launch a different app (or
+   * fail). YouTube/series open in the TV browser until the Old
+   * build's real id is read in Apps2Samsung. */
+  var TIZENTUBE_APP_ID = null;
 
-  var state = { screen: "home", cat: 0, search: null, current: null, triedAlt: false, backArm: false, activeTab: "home", update: null };
+  var state = { screen: "home", cat: 0, search: null, current: null, triedAlt: false, backArm: false, activeTab: "home", update: null, kids: false, pin: null, pinAttempts: 0, cal: null, calDay: null, timesupReason: null };
   /* Top tabs — like Android Cemba Home's nav pills. A tab OPENS its
    * section FULL (Home = the scrolling home page, Live TV = the full
    * guide, Top picks / Games / Themes = their full screens). This
@@ -29,7 +42,8 @@
    * Home rows open the same full screens. */
   var TABS = [
     { key: "home", row: "widgets" }, { key: "livetv", row: "livetv" },
-    { key: "picks", row: "picks" }, { key: "games", row: "games" }, { key: "themes", row: "themes" }
+    { key: "picks", row: "picks" }, { key: "games", row: "games" }, { key: "themes", row: "themes" },
+    { key: "kids", row: "kids" }, { key: "calendar", row: "calendar" }
   ];
   function tabForKey(key) { var i; for (i = 0; i < TABS.length; i++) if (TABS[i].key === key) return TABS[i]; return TABS[0]; }
   function setActiveTab(key) {
@@ -44,6 +58,65 @@
     var tabs = document.querySelectorAll("#tabbar .tab"), i;
     for (i = 0; i < tabs.length; i++) if (tabs[i].getAttribute("data-tab") === key) return tabs[i];
     return null;
+  }
+  /* The tab bar is BUILT by JS (0.3.10): Family and Kids have
+   * different tabs, so static HTML cannot hold both. Family:
+   * Home / Live TV / Top picks / Games / Themes / Kids + Wi-Fi /
+   * Settings pills. Kids: Home / Live TV / Games / Themes /
+   * Calendar + one Grown-ups pill (PIN). Rebuilt on entering /
+   * leaving Kids and at boot. data-col follows the visual order, so
+   * Left/Right walk the bar. */
+  function buildTabBar() {
+    var bar = $("tabbar"), i, col = 0;
+    if (!bar) return;
+    bar.innerHTML = "";
+    var tabs = state.kids
+      ? [{ key: "home", i18n: "tab_home" }, { key: "livetv", i18n: "tab_livetv" }, { key: "games", i18n: "tab_games" }, { key: "themes", i18n: "tab_themes" }, { key: "calendar", i18n: "tab_calendar" }]
+      : [{ key: "home", i18n: "tab_home" }, { key: "livetv", i18n: "tab_livetv" }, { key: "picks", i18n: "tab_picks" }, { key: "games", i18n: "tab_games" }, { key: "themes", i18n: "tab_themes" }, { key: "kids", i18n: "tab_kids" }];
+    for (i = 0; i < tabs.length; i++) {
+      var tab = el("div", "tab focusable" + (state.activeTab === tabs[i].key ? " selected" : ""));
+      tab.setAttribute("data-tab", tabs[i].key); tab.setAttribute("data-row", "-2"); tab.setAttribute("data-col", String(col++));
+      tab.setAttribute("data-i18n", tabs[i].i18n); tab.textContent = t(tabs[i].i18n);
+      tab.addEventListener("click", function () {
+        var k = this.getAttribute("data-tab");
+        if (k === "kids") enterKids();
+        else if (k === "home") goHomeTab();
+        else openTab(k);
+      });
+      bar.appendChild(tab);
+    }
+    var right = el("div"); right.id = "tabbar-right";
+    if (state.kids) {
+      var gp = el("div", "tab focusable"); gp.id = "pill-grownups";
+      gp.setAttribute("data-action", "grownups"); gp.setAttribute("data-row", "-2"); gp.setAttribute("data-col", String(col++));
+      gp.setAttribute("data-i18n", "pill_grownups"); gp.textContent = t("pill_grownups");
+      gp.addEventListener("click", function () { runAction("grownups", this); });
+      right.appendChild(gp);
+    } else {
+      var wp = el("div", "tab focusable"); wp.id = "pill-wifi";
+      wp.setAttribute("data-action", "wifi"); wp.setAttribute("data-row", "-2"); wp.setAttribute("data-col", String(col++));
+      wp.innerHTML = '<span class="wifi-dot" id="wifi-dot"></span><span id="wifi-label">' + t("wifi") + '</span>';
+      wp.addEventListener("click", function () { runAction("wifi", this); });
+      right.appendChild(wp);
+      var sp = el("div", "tab focusable"); sp.id = "pill-settings";
+      sp.setAttribute("data-action", "settings"); sp.setAttribute("data-row", "-2"); sp.setAttribute("data-col", String(col++));
+      sp.setAttribute("data-i18n", "settings"); sp.textContent = t("settings");
+      sp.addEventListener("click", function () { runAction("settings", this); });
+      right.appendChild(sp);
+    }
+    bar.appendChild(right);
+    updateWifiDot();
+  }
+  /* Tapping the Home tab ALWAYS lands on Home (0.3.10 fix, Bacem:
+   * "Home tab does nothing"). The old key handler only moved focus
+   * to the current screen's first card, so from Live TV / Top picks
+   * / Games / Themes nothing happened, and on Home itself it only
+   * refocused the first widget. Now: re-render Home, scroll to top,
+   * focus the first widget row. */
+  function goHomeTab() {
+    showScreen("home");
+    try { var sh = $("screen-home"); if (sh) sh.scrollTop = 0; } catch (e) {}
+    setFocus(contentFocusables()[0] || null);
   }
   var hls = null;
 
@@ -167,6 +240,480 @@
     applyBackground();
   }
 
+  /* ---------- Kids profile (0.3.10, Android v1.1 parity) ----------
+   * One flag, cemba_kids_mode ("1"/"0"), re-asserted on launch
+   * (Android v3.38 lesson: a persisted mode must be re-applied in
+   * onResume, or a restart comes back unguarded). Entering Kids
+   * saves the Family theme (cemba_family_theme) and applies the
+   * kids theme; leaving restores it. The Kids tab bar, widgets and
+   * apps all branch on state.kids (set from storage at boot).
+   * Storage keys (all under the cemba_ prefix via store/read):
+   *   kids_mode, family_theme, pin, pin_lockout, kids_limit_min,
+   *   kids_used_min, kids_used_date, kids_session_start,
+   *   kids_bedtime, kids_apps (JSON), kids_calendar (JSON).
+   * The PIN is stored PLAINTEXT in localStorage, exactly like
+   * Android's app_pin — a living-room lock, not a vault (said
+   * honestly in the Read Me too). The timer only counts while
+   * Cemba Home is open: there is no background service and no
+   * overlay on a Tizen web app, so nothing enforces while Jannah
+   * is in another app — the wall-clock time is charged when she
+   * comes back here (session start vs now). That limit is stated
+   * in the Grown-ups screen and the Read Me, never hidden. */
+  function kidsMode() { return state.kids; }
+  function pinHas() { return read("pin", "") !== ""; }
+  function pinLockedUntil() { return parseInt(read("pin_lockout", "0"), 10) || 0; }
+  function pinShow(mode, onOk, onCancel) {
+    state.pin = { mode: mode, step: 1, first: "", digits: "", onOk: onOk, onCancel: onCancel };
+    showScreen("pin");
+  }
+  function pinCancel() {
+    var pin = state.pin; state.pin = null;
+    if (pin && pin.onCancel) pin.onCancel();
+    else showScreen("home");
+  }
+  function pinPress(key) {
+    var pin = state.pin; if (!pin) return;
+    if (key === "cancel") { pinCancel(); return; }
+    if (key === "back") { pin.digits = pin.digits.substring(0, pin.digits.length - 1); renderPin("back"); return; }
+    if (pinLockedUntil() > Date.now()) { toast(t("pin_locked", { s: Math.ceil((pinLockedUntil() - Date.now()) / 1000) })); return; }
+    if (pin.digits.length >= 4) return;
+    pin.digits += key;
+    if (pin.digits.length < 4) { renderPin(key); return; }
+    if (pin.mode === "setup") {
+      if (pin.step === 1) { pin.first = pin.digits; pin.digits = ""; pin.step = 2; renderPin(); return; }
+      if (pin.digits === pin.first) {
+        store("pin", pin.digits);
+        var ok = pin.onOk; state.pin = null;
+        toast(t("pin_set"));
+        if (ok) ok();
+      } else {
+        pin.first = ""; pin.digits = ""; pin.step = 1;
+        toast(t("pin_mismatch"));
+        renderPin();
+      }
+      return;
+    }
+    /* verify */
+    if (pin.digits === read("pin", "")) {
+      state.pinAttempts = 0;
+      var ok2 = pin.onOk; state.pin = null;
+      if (ok2) ok2();
+    } else {
+      state.pinAttempts++;
+      pin.digits = "";
+      if (state.pinAttempts >= 3) {
+        state.pinAttempts = 0;
+        store("pin_lockout", String(Date.now() + 30000));
+        toast(t("pin_locked", { s: 30 }));
+      } else {
+        toast(t("pin_wrong"));
+      }
+      renderPin();
+    }
+  }
+  function renderPin(focusKey) {
+    var pin = state.pin; if (!pin) return;
+    $("pin-title").textContent = pin.mode === "setup" ? t("pin_title_setup") : t("pin_title_verify");
+    var locked = pinLockedUntil();
+    if (locked > Date.now()) {
+      $("pin-enter").textContent = t("pin_locked", { s: Math.ceil((locked - Date.now()) / 1000) });
+      setTimeout(function () { if (state.screen === "pin" && state.pin) renderPin(); }, (locked - Date.now()) + 200);
+    } else {
+      $("pin-enter").textContent = (pin.mode === "setup" && pin.step === 2) ? t("pin_enter_again") : t("pin_enter");
+    }
+    var dots = $("pin-dots"), i, d;
+    dots.innerHTML = "";
+    for (i = 0; i < 4; i++) { d = el("div", "pin-dot" + (i < pin.digits.length ? " on" : "")); dots.appendChild(d); }
+    var grid = $("pin-grid");
+    grid.innerHTML = "";
+    var keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "cancel", "0", "back"];
+    for (i = 0; i < keys.length; i++) {
+      var k = el("div", "pin-key focusable" + (keys[i] === "cancel" || keys[i] === "back" ? " wide" : ""));
+      k.setAttribute("data-row", String(Math.floor(i / 3))); k.setAttribute("data-col", String(i % 3));
+      k.setAttribute("data-pin", keys[i]);
+      k.textContent = keys[i] === "cancel" ? t("pin_cancel") : keys[i] === "back" ? "⌫" : keys[i];
+      k.addEventListener("click", function () { pinPress(this.getAttribute("data-pin")); });
+      grid.appendChild(k);
+    }
+    /* The grid is rebuilt on every digit: keep focus on the key just
+     * pressed (else focus falls back to the tab bar, and the next
+     * arrow would walk tabs instead of the keypad). */
+    var fk = focusKey ? grid.querySelector('[data-pin="' + focusKey + '"]') : null;
+    setFocus(fk || grid.querySelector(".focusable"));
+  }
+  /* ----- timer + bedtime ----- */
+  function kidsTodayStr() { return torontoDay(Date.now()); }
+  function kidsUsedMin() {
+    if (read("kids_used_date", "") !== kidsTodayStr()) { store("kids_used_min", "0"); store("kids_used_date", kidsTodayStr()); return 0; }
+    return parseInt(read("kids_used_min", "0"), 10) || 0;
+  }
+  function kidsSessionStart() { return parseInt(read("kids_session_start", "0"), 10) || 0; }
+  function kidsElapsedMin() {
+    var s = kidsSessionStart();
+    if (!s || read("kids_used_date", "") !== kidsTodayStr()) return 0;
+    return Math.max(0, Math.floor((Date.now() - s) / 60000));
+  }
+  function kidsTotalUsed() { return kidsUsedMin() + kidsElapsedMin(); }
+  function kidsLimitMin() { return parseInt(read("kids_limit_min", "0"), 10) || 0; }
+  function kidsBedtime() { return read("kids_bedtime", ""); }
+  function kidsIsBedtimeNow() {
+    var bed = kidsBedtime(); if (!bed) return false;
+    var parts = bed.split(":"), bedMin = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+    var now = torontoParts(Date.now()), nowMin = now.hh * 60 + now.mm;
+    /* Bedtime blocks from bedtime until 07:00. For a bedtime in the
+     * evening (19:00-21:00, the only choices) that is tonight after
+     * bedtime OR tomorrow before 07:00; for a bedtime after midnight
+     * it is only between bedtime and 07:00 the same morning. */
+    if (bedMin >= 420) return nowMin >= bedMin || nowMin < 420;
+    return nowMin >= bedMin && nowMin < 420;
+  }
+  function kidsIsTimeUp() {
+    var lim = kidsLimitMin();
+    if (lim > 0 && kidsTotalUsed() >= lim) return true;
+    return kidsIsBedtimeNow();
+  }
+  function kidsTimerText() {
+    var lim = kidsLimitMin(), sub = kidsBedtime() ? t("timer_bedtime", { t: kidsBedtime() }) : "";
+    if (lim > 0) {
+      var left = lim - kidsTotalUsed();
+      return { line: left <= 0 ? t("timer_up") : t("timer_left", { n: left }), sub: sub };
+    }
+    return { line: t("timer_nolimit"), sub: sub };
+  }
+  function kidsCommitSession(keepGoing) {
+    store("kids_used_min", String(kidsTotalUsed()));
+    store("kids_used_date", kidsTodayStr());
+    store("kids_session_start", keepGoing ? String(Date.now()) : "0");
+  }
+  function updateTimerWidget() {
+    if (state.screen !== "home") return;
+    var card = document.querySelector('[data-widget="timer"]');
+    if (!card) return;
+    var tx = kidsTimerText();
+    var line = card.querySelector(".w-line"); if (line) line.textContent = tx.line;
+    var sub = card.querySelector(".w-small-line"); if (sub) sub.textContent = tx.sub;
+  }
+  function kidsRing() {
+    /* Web Audio beep x3 — no audio file to ship. Silent if the TV
+     * has no AudioContext (never throws). */
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var ctx = new AC(), i;
+      for (i = 0; i < 3; i++) {
+        (function (n) {
+          setTimeout(function () {
+            try {
+              var o = ctx.createOscillator(), g = ctx.createGain();
+              o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+              g.gain.value = 0.2; o.start(); o.stop(ctx.currentTime + 0.4);
+            } catch (e) {}
+          }, n * 600);
+        })(i);
+      }
+    } catch (e) {}
+  }
+  function kidsTick() {
+    /* 60-second tick (boot) + recompute on screen change and
+     * visibilitychange: charges wall-clock time when Jannah comes
+     * back from another app, and pulls her out of the player too. */
+    if (!state.kids) return;
+    if (kidsIsTimeUp()) {
+      /* The PIN screen is a gate, not an escape: while it is open the
+       * timer must not yank it away. Without this guard, Grown-ups →
+       * PIN from Time's up bounces straight back (showScreen("pin")
+       * re-checks the timer) and the lock can never be released.
+       * Cancelling the PIN returns to Time's up by itself, and the
+       * next screen change re-checks the timer. */
+      if (state.screen !== "timesup" && state.screen !== "pin") showTimesUp();
+      return;
+    }
+    updateTimerWidget();
+  }
+  function showTimesUp() {
+    state.timesupReason = kidsIsBedtimeNow() ? "bedtime" : "limit";
+    if (state.screen === "player") closePlayer();
+    kidsRing();
+    document.body.classList.add("timesup");
+    showScreen("timesup");
+  }
+  function enterKids() {
+    if (state.kids) { showScreen("home"); return; }
+    if (!pinHas()) {
+      toast(t("kids_enter_pin_first"));
+      pinShow("setup", function () { enterKids(); }, null);
+      return;
+    }
+    if (kidsIsBedtimeNow()) { toast(t("kids_bedtime_block"), 6000); return; }
+    doEnterKids();
+  }
+  function doEnterKids() {
+    store("family_theme", themeKey());
+    store("kids_mode", "1");
+    state.kids = true;
+    state.cat = 0; state.search = null;
+    saveTheme("kids");
+    store("kids_used_date", kidsTodayStr());
+    store("kids_session_start", String(Date.now()));
+    buildTabBar();
+    hideUpdateBanner();
+    showScreen("home");
+    toast(t("kids_welcome"));
+    maybeShowBirthday();
+  }
+  function exitKids() {
+    kidsCommitSession(false);
+    store("kids_mode", "0");
+    state.kids = false;
+    document.body.classList.remove("timesup");
+    var fam = read("family_theme", "gold");
+    saveTheme(themeByKey(fam) ? fam : "gold");
+    state.cat = 0; state.search = null;
+    buildTabBar();
+    showScreen("home");
+  }
+  /* ----- kids apps allowlist ----- */
+  function kidsAllApps() {
+    /* Everything the row can show (TV list or curated fallback +
+     * custom) PLUS the addable list — YouTube Kids lives there, not
+     * in the row list. Dedup by name. */
+    var src = allApps().slice(), i, j, found;
+    for (i = 0; i < CEMBA_ADDABLE_APPS.length; i++) {
+      found = false;
+      for (j = 0; j < src.length; j++) if (src[j].name === CEMBA_ADDABLE_APPS[i].name) { found = true; break; }
+      if (!found) src.push(CEMBA_ADDABLE_APPS[i]);
+    }
+    return src;
+  }
+  function kidsAppPrefs() {
+    var p = loadJson("cemba_kids_apps", null);
+    if (p && p.order && p.items) return p;
+    return { order: ["YouTube Kids"], items: { "YouTube Kids": { on: true } } };
+  }
+  /* ----- calendar ----- */
+  function calParse(ds) { var p = ds.split("-"); return { y: parseInt(p[0], 10), m: parseInt(p[1], 10) - 1, d: parseInt(p[2], 10) }; }
+  function calStr(y, m, d) { return y + "-" + (m + 1 < 10 ? "0" : "") + (m + 1) + "-" + (d < 10 ? "0" : "") + d; }
+  function calCustom() { return loadJson("cemba_kids_calendar", {}) || {}; }
+  function calDayInfo(ds) {
+    var p = calParse(ds), dow = new Date(p.y, p.m, p.d).getDay(), info = { weekly: null, noschool: null, birthday: false, custom: null }, i;
+    for (i = 0; i < CEMBA_CAL_WEEK.length; i++) if (CEMBA_CAL_WEEK[i].dow === dow) info.weekly = CEMBA_CAL_WEEK[i];
+    if (CEMBA_CAL_PD.indexOf(ds) >= 0) info.noschool = "pd";
+    else if (CEMBA_CAL_HOLIDAYS.indexOf(ds) >= 0) info.noschool = "holiday";
+    else if (CEMBA_CAL_STATS.indexOf(ds) >= 0) info.noschool = "stat";
+    else if (p.m === 6 || p.m === 7 || (p.m === 8 && p.d === 1)) info.noschool = "summer";
+    if (p.m === 11 && p.d === 29) info.birthday = true;
+    var c = calCustom(); if (c[ds]) info.custom = c[ds];
+    return info;
+  }
+  function calPicFile(id) { var i; for (i = 0; i < CEMBA_CAL_PICS.length; i++) if (CEMBA_CAL_PICS[i].id === id) return CEMBA_CAL_PICS[i].file; return null; }
+  function isBirthdayToday() { var p = torontoParts(Date.now()); return p.m === 11 && p.day === 29; }
+  function maybeShowBirthday() {
+    if (!state.kids || !isBirthdayToday()) return;
+    var y = String(torontoParts(Date.now()).y);
+    if (read("bday_shown", "") === y) return;
+    store("bday_shown", y);
+    showScreen("birthday");
+  }
+  function calDayTap(ds) {
+    state.calDay = ds;
+    pinShow("verify", function () { showScreen("caledit"); }, function () { showScreen("calendar"); });
+  }
+  function calPicPick(picId) {
+    var ds = state.calDay; if (!ds) return;
+    var c = calCustom(), cur = c[ds] || { text: "", pic: null };
+    cur.pic = picId; c[ds] = cur;
+    saveJson("cemba_kids_calendar", c);
+    toast(t("cal_edit_saved"));
+    renderCalEdit();
+    /* The pics grid was rebuilt: keep focus on the picture just
+     * picked (else it falls back to the tab bar). */
+    var card = document.querySelector('[data-cal-pic="' + picId + '"]');
+    if (card) setFocus(card);
+  }
+  /* ----- kids screens ----- */
+  function renderGrownups() {
+    var wrap = $("grownups-rows"), ri = 0;
+    wrap.innerHTML = "";
+    wrap.appendChild(settingsRow(t("gu_leave"), t("gu_leave_sub"), "grownups:leave", ri++));
+    var lim = kidsLimitMin();
+    wrap.appendChild(settingsRow(t("gu_limit"), t("gu_limit_sub", { v: lim === 0 ? t("gu_limit_none") : t("gu_limit_min", { n: lim }) }), "grownups:limit", ri++));
+    var bed = kidsBedtime();
+    wrap.appendChild(settingsRow(t("gu_bedtime"), t("gu_bedtime_sub", { v: bed ? bed : t("gu_bedtime_off") }), "grownups:bedtime", ri++));
+    wrap.appendChild(settingsRow(t("gu_apps"), t("gu_apps_sub"), "grownups:apps", ri++));
+    wrap.appendChild(settingsRow(t("gu_reset"), t("gu_reset_sub"), "grownups:reset", ri++));
+    wrap.appendChild(settingsRow(t("gu_pin_change"), "", "grownups:pin-change", ri++));
+    wrap.appendChild(settingsRow(t("gu_pin_remove"), "", "grownups:pin-remove", ri++));
+    $("grownups-note").textContent = t("gu_timer_note");
+  }
+  function renderMgrKidsApps() {
+    var wrap = $("kidsapps-rows"), prefs = kidsAppPrefs(), src = kidsAllApps(), i, a, item, row, name, byName = {}, ri = 0;
+    for (i = 0; i < src.length; i++) byName[src[i].name] = src[i];
+    wrap.innerHTML = "";
+    for (i = 0; i < prefs.order.length; i++, ri++) {
+      a = byName[prefs.order[i]]; if (!a) continue;
+      item = prefs.items[a.name] || { on: true };
+      row = el("div", "mgr-row" + (item.on ? "" : " off"));
+      name = el("div", "mgr-name");
+      name.appendChild(el("div", "mgr-title", a.name));
+      name.appendChild(el("div", "mgr-sub", a.id ? (a.verified ? t("app_verified") : t("app_placeholder", { id: a.id })) : t("app_runtime")));
+      row.appendChild(name);
+      row.appendChild(mgrButton("◀", "mgk:move:-1:" + a.name, ri, 0));
+      row.appendChild(mgrButton(item.on ? t("on_label") : t("off_label"), "mgk:toggle:" + a.name, ri, 1, true));
+      row.appendChild(mgrButton("▶", "mgk:move:1:" + a.name, ri, 2));
+      wrap.appendChild(row);
+    }
+    wrap.appendChild(el("div", "mgr-add-title", t("kidsapps_add_title")));
+    wrap.appendChild(el("div", "sub-dim", t("kidsapps_add_hint")));
+    for (i = 0; i < src.length; i++) {
+      a = src[i];
+      if (prefs.order.indexOf(a.name) >= 0) continue;
+      ri++;
+      row = el("div", "mgr-row");
+      name = el("div", "mgr-name");
+      name.appendChild(el("div", "mgr-title", a.name));
+      name.appendChild(el("div", "mgr-sub", a.id ? t("app_placeholder", { id: a.id }) : t("app_runtime")));
+      row.appendChild(name);
+      row.appendChild(mgrButton(t("add_label"), "mgk:add:" + a.name, ri, 0, true));
+      wrap.appendChild(row);
+    }
+  }
+  function renderTimesUp() {
+    $("timesup-big").textContent = t("timesup_title");
+    $("timesup-text").textContent = state.timesupReason === "bedtime" ? t("timesup_bedtime") : t("timesup_limit");
+    $("timesup-hint").textContent = t("timesup_hint");
+    var rows = $("timesup-rows");
+    rows.innerHTML = "";
+    var b = el("div", "row focusable");
+    b.setAttribute("data-row", "0"); b.setAttribute("data-col", "0");
+    b.setAttribute("data-action", "timesup:grownups");
+    var left = el("div");
+    left.appendChild(el("div", "row-title", t("timesup_grownups")));
+    /* The hint line under the button already says this (timesup-hint
+     * above) — repeating it inside the button doubled the text. */
+    b.appendChild(left);
+    b.addEventListener("click", function () { runAction("timesup:grownups", this); });
+    rows.appendChild(b);
+  }
+  function calDayCell(ds, ri, ci) {
+    var p = calParse(ds), today = kidsTodayStr(), info = calDayInfo(ds);
+    var cell = el("div", "cal-day focusable" + (ds === today ? " today" : ""));
+    cell.setAttribute("data-row", String(ri)); cell.setAttribute("data-col", String(ci));
+    cell.setAttribute("data-cal-day", ds);
+    cell.appendChild(el("div", "cal-num", String(p.d)));
+    var evText = info.custom ? info.custom.text : (info.weekly ? info.weekly.text : "");
+    if (evText) cell.appendChild(el("div", "cal-ev", evText));
+    var picId = info.custom ? info.custom.pic : (info.weekly ? info.weekly.pic : null);
+    if (info.birthday) picId = "cake";
+    if (picId && calPicFile(picId)) {
+      var img = document.createElement("img");
+      img.className = "cal-pic"; img.src = calPicFile(picId); img.alt = "";
+      cell.appendChild(img);
+    }
+    if (info.noschool) cell.appendChild(el("div", "cal-badge", t("cal_noschool")));
+    if (info.birthday) cell.appendChild(el("div", "cal-badge bday", t("cal_birthday")));
+    cell.addEventListener("click", function () { calDayTap(this.getAttribute("data-cal-day")); });
+    return cell;
+  }
+  function renderCalendar() {
+    var cal = state.cal;
+    if (!cal) cal = state.cal = { y: 0, m: 0, view: "month" };
+    var now = torontoParts(Date.now());
+    if (!cal.y) { cal.y = now.y; cal.m = now.m; cal.view = "month"; }
+    var sw = $("cal-switch"), vi;
+    sw.innerHTML = "";
+    /* Month navigation: ◀ month label ▶, then the view switcher.
+     * The label is not focusable; the arrows are. */
+    var prev = el("div", "mgr-btn focusable");
+    prev.setAttribute("data-row", "-1"); prev.setAttribute("data-col", "0");
+    prev.setAttribute("data-action", "cal:prev"); prev.textContent = "◀";
+    prev.addEventListener("click", function () { runAction("cal:prev", this); });
+    sw.appendChild(prev);
+    var mlab = el("div", "cal-month-label", ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][cal.m] + " " + cal.y);
+    sw.appendChild(mlab);
+    var next = el("div", "mgr-btn focusable");
+    next.setAttribute("data-row", "-1"); next.setAttribute("data-col", "1");
+    next.setAttribute("data-action", "cal:next"); next.textContent = "▶";
+    next.addEventListener("click", function () { runAction("cal:next", this); });
+    sw.appendChild(next);
+    var views = [["month", "cal_month"], ["week", "cal_week"], ["today", "cal_today"]];
+    for (vi = 0; vi < views.length; vi++) {
+      var b = el("div", "mgr-btn focusable" + (cal.view === views[vi][0] ? " wide" : ""));
+      b.setAttribute("data-row", "-1"); b.setAttribute("data-col", String(2 + vi));
+      b.setAttribute("data-action", "cal:view:" + views[vi][0]);
+      b.textContent = t(views[vi][1]);
+      b.addEventListener("click", function () { runAction(this.getAttribute("data-action"), this); });
+      sw.appendChild(b);
+    }
+    var grid = $("cal-grid");
+    grid.innerHTML = "";
+    if (cal.view === "week") {
+      /* This week (Mon-Sun) around today, Toronto time. */
+      var todayD = new Date(now.y, now.m, now.day);
+      var off = (todayD.getDay() + 6) % 7;
+      var mon = new Date(now.y, now.m, now.day - off), i;
+      var head = el("div", "cal-head");
+      for (i = 0; i < 7; i++) head.appendChild(el("div", "cal-dow", fmtDayShort(new Date(2026, 0, 5 + i))));
+      grid.appendChild(head);
+      for (i = 0; i < 7; i++) {
+        var dd = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i);
+        grid.appendChild(calDayCell(calStr(dd.getFullYear(), dd.getMonth(), dd.getDate()), 0, i));
+      }
+      return;
+    }
+    /* Month view: weekday header + cells, Mon first. */
+    var head2 = el("div", "cal-head"), j;
+    for (j = 0; j < 7; j++) head2.appendChild(el("div", "cal-dow", fmtDayShort(new Date(2026, 0, 5 + j))));
+    grid.appendChild(head2);
+    var first = new Date(cal.y, cal.m, 1);
+    var lead = (first.getDay() + 6) % 7;
+    var days = new Date(cal.y, cal.m + 1, 0).getDate();
+    var total = lead + days, rows = Math.ceil(total / 7), idx, d;
+    for (idx = 0; idx < rows * 7; idx++) {
+      if (idx < lead || idx >= total) { grid.appendChild(el("div", "cal-day")); continue; }
+      d = idx - lead + 1;
+      grid.appendChild(calDayCell(calStr(cal.y, cal.m, d), Math.floor(idx / 7), idx % 7));
+    }
+  }
+  function renderCalEdit() {
+    var ds = state.calDay;
+    if (!ds) { showScreen("calendar"); return; }
+    var p = calParse(ds);
+    $("caledit-title").textContent = t("cal_edit_title") + " — " + fmtDate(new Date(p.y, p.m, p.d));
+    var info = calDayInfo(ds);
+    var cur = info.custom ? info.custom.text : (info.weekly ? info.weekly.text : "");
+    $("caledit-current").textContent = cur ? cur : t("cal_noevent");
+    var rows = $("caledit-rows");
+    rows.innerHTML = "";
+    rows.appendChild(settingsRow(t("cal_edit_text"), t("cal_edit_text_sub"), "caledit:text", 0));
+    rows.appendChild(settingsRow(t("cal_edit_clear"), "", "caledit:clear", 1));
+    var grid = $("caledit-pics"), i, pic, card, img;
+    grid.innerHTML = "";
+    for (i = 0; i < CEMBA_CAL_PICS.length; i++) {
+      pic = CEMBA_CAL_PICS[i];
+      card = el("div", "photo-card focusable");
+      card.setAttribute("data-row", String(2 + Math.floor(i / 3))); card.setAttribute("data-col", String(i % 3));
+      card.setAttribute("data-cal-pic", pic.id);
+      img = document.createElement("img"); img.className = "photo-thumb"; img.src = pic.file; img.alt = "";
+      card.appendChild(img);
+      card.appendChild(el("div", "photo-name", pic.id));
+      if (info.custom && info.custom.pic === pic.id) card.appendChild(el("div", "theme-now", t("photos_now")));
+      card.addEventListener("click", function () { calPicPick(this.getAttribute("data-cal-pic")); });
+      grid.appendChild(card);
+    }
+  }
+  function renderBirthday() {
+    var rows = $("bday-rows");
+    rows.innerHTML = "";
+    var b = el("div", "row focusable");
+    b.setAttribute("data-row", "0"); b.setAttribute("data-col", "0");
+    b.setAttribute("data-action", "bday:ok");
+    var left = el("div");
+    left.appendChild(el("div", "row-title", t("bday_ok")));
+    b.appendChild(left);
+    b.addEventListener("click", function () { runAction("bday:ok", this); });
+    rows.appendChild(b);
+  }
+
   /* ---------- Automatic updates from GitHub (0.3.1) ----------
    * Modelled on Android Cemba Home v4.31 (MainActivity.checkForUpdates):
    * version.json on the main branch of the public repo carries the
@@ -194,8 +741,8 @@
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 10; /* 0.3.8 was 9, 0.3.9 is 10 — bump on every release */
-  var APP_VERSION_NAME = "0.3.9";
+  var APP_VERSION_CODE = 11; /* 0.3.9 was 10, 0.3.10 is 11 — bump on every release */
+  var APP_VERSION_NAME = "0.3.10";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -255,6 +802,8 @@
     try { xhr.send(null); } catch (e) { if (manual) toast(t("update_fail")); }
   }
   function showUpdateBanner() {
+    /* Updates are a grown-up matter: never show the banner in Kids. */
+    if (state.kids) return;
     var b = $("update-banner"); if (!b || !state.update) return;
     $("update-banner-title").textContent = t("update_available", { name: state.update.name });
     $("update-banner-sub").textContent = t("update_banner_sub");
@@ -495,18 +1044,29 @@
       var wk = node.getAttribute("data-widget");
       if (wk === "matches") { showScreen("matches"); return; }
       if (wk === "toppicks") { showScreen("movies"); return; }
+      if (wk === "timer") { pinShow("verify", function () { showScreen("grownups"); }, null); return; }
+      if (wk === "myday") { showScreen("calendar"); return; }
+      if (wk === "games") { showScreen("games"); return; }
       if (wk === "nowplaying") { if (state.current) { showScreen("player"); } else { toast(t("toast_nothing_playing")); } return; }
       return;
     }
+    if (node.getAttribute("data-pin") !== null) { pinPress(node.getAttribute("data-pin")); return; }
+    if (node.getAttribute("data-cal-day") !== null) { calDayTap(node.getAttribute("data-cal-day")); return; }
+    if (node.getAttribute("data-cal-pic") !== null) { calPicPick(node.getAttribute("data-cal-pic")); return; }
     if (node.getAttribute("data-action")) { runAction(node.getAttribute("data-action"), node); return; }
   }
 
   /* ---------- screens ---------- */
   function showScreen(name) {
-    var names = ["home", "livetv", "picks", "games", "themes", "player", "widgets", "apps", "settings", "wifi", "readme", "photos", "forecast", "matches", "movies", "update"], i;
+    var names = ["home", "livetv", "picks", "games", "themes", "player", "widgets", "apps", "settings", "wifi", "readme", "photos", "forecast", "matches", "movies", "update", "pin", "grownups", "kidsapps", "timesup", "calendar", "caledit", "birthday"], i;
     /* A stale deep link (a screen that no longer exists) must land on
      * Home, not throw on a missing section. */
     if (names.indexOf(name) < 0) name = "home";
+    /* Kids mode hides the Family screens: no Settings, Wi-Fi, Apps
+     * manager, Widgets manager, Top picks / Movies (Tubi is not
+     * kids-filtered), Photos, Read Me or Update screen. The timer
+     * tick re-checks on every screen change. */
+    if (state.kids && ["picks", "movies", "widgets", "apps", "settings", "wifi", "photos", "readme", "update"].indexOf(name) >= 0) name = "home";
     for (i = 0; i < names.length; i++) $("screen-" + names[i]).classList.add("hidden");
     state.screen = name;
     $("screen-" + name).classList.remove("hidden");
@@ -514,7 +1074,7 @@
      * tab, and so on. Managers, Settings and Wi-Fi keep the tab that
      * was active when they opened; the Wi-Fi / Settings pill itself
      * fills with the theme accent while its screen is open. */
-    var tabForScreen = { home: "home", livetv: "livetv", picks: "picks", games: "games", themes: "themes", widgets: "home", apps: "home", settings: state.activeTab, wifi: state.activeTab, readme: state.activeTab, photos: state.activeTab, forecast: state.activeTab, matches: state.activeTab, movies: state.activeTab, player: state.activeTab, update: state.activeTab };
+    var tabForScreen = { home: "home", livetv: "livetv", picks: "picks", games: "games", themes: "themes", calendar: "calendar", widgets: "home", apps: "home", settings: state.activeTab, wifi: state.activeTab, readme: state.activeTab, photos: state.activeTab, forecast: state.activeTab, matches: state.activeTab, movies: state.activeTab, player: state.activeTab, update: state.activeTab, pin: state.activeTab, grownups: state.activeTab, kidsapps: state.activeTab, timesup: state.activeTab, caledit: state.activeTab, birthday: state.activeTab };
     setActiveTab(tabForScreen[name] || "home");
     var wp = $("pill-wifi"); if (wp) wp.classList.toggle("selected", name === "wifi");
     var sp = $("pill-settings"); if (sp) sp.classList.toggle("selected", name === "settings");
@@ -533,6 +1093,13 @@
     if (name === "matches") renderMatches();
     if (name === "movies") renderMovies();
     if (name === "update") renderUpdate();
+    if (name === "pin") renderPin();
+    if (name === "grownups") renderGrownups();
+    if (name === "kidsapps") renderMgrKidsApps();
+    if (name === "timesup") renderTimesUp();
+    if (name === "calendar") renderCalendar();
+    if (name === "caledit") renderCalEdit();
+    if (name === "birthday") renderBirthday();
     if (name === "livetv") {
       /* Focus the category actually shown, not the first row. */
       var catNodes = $("cat-list").querySelectorAll(".focusable");
@@ -543,16 +1110,26 @@
     } else {
       setFocus(contentFocusables()[0] || null);
     }
+    kidsTick(); /* re-check the timer on every screen change */
   }
   /* Open a tab FULL, like Android's nav pills opening a panel/screen.
    * Home shows the scrolling home page; every other tab opens its full
    * screen (showScreen focuses that screen's first card). This replaced
    * the one-page jump design on 2026-11-30 at Bacem's call. */
   function openTab(key) {
+    if (key === "kids") { enterKids(); return; }
+    if (key === "home") { showScreen("home"); return; }
     var tab = tabForKey(key);
-    showScreen(tab.key); /* screen names match tab keys: home, livetv, picks, games, themes */
+    showScreen(tab.key); /* screen names match tab keys: home, livetv, picks, games, themes, calendar */
   }
   function goBack() {
+    /* Time's up blocks Back entirely — only Grown-ups → PIN → exit
+     * Kids releases it (self-healing: cancelling the PIN brings the
+     * screen straight back). */
+    if (state.screen === "timesup") return;
+    if (state.screen === "pin") { pinCancel(); return; }
+    if (state.screen === "birthday") { showScreen("home"); return; }
+    if (state.screen === "caledit") { showScreen("calendar"); return; }
     if (state.screen === "player") { closePlayer(); showScreen("livetv"); return; }
     if (state.screen === "home") {
       if (state.backArm) {
@@ -574,6 +1151,11 @@
      * nothing after it, so the page does not scroll down to anything.
      * Down from the Home tab enters the widgets row; Down from the
      * apps row has nowhere to go (move() finds no row below). */
+    var badge = $("kids-badge");
+    if (badge) {
+      badge.classList.toggle("hidden", !state.kids);
+      if (state.kids) badge.textContent = t("kids_badge");
+    }
     var wrap = $("home-rows");
     wrap.innerHTML = "";
     wrap.appendChild(renderWidgetsRow(0));
@@ -590,11 +1172,21 @@
     return { row: row, items: items };
   }
   function renderWidgetsRow(ri) {
-    var built = homeRowEl(t("row_widgets"), t("row_widgets_hint"), "widgets");
+    /* Kids hints point at Grown-ups, not Settings (hidden in Kids).
+     * Timer / My Day / Games are Kids-only, Top movies is
+     * Family-only (Tubi trending is not kids-filtered) — each is
+     * skipped in the other profile even if a stale saved order
+     * lists it. Now Playing / Matches are Family-only too (Bacem:
+     * "Not the same widgets for kids please"). */
+    var built = homeRowEl(t("row_widgets"), state.kids ? t("row_widgets_hint_kids") : t("row_widgets_hint"), "widgets");
     var prefs = widgetPrefs(), order = state.widgetOrderOverride || prefs.order, i, def, card;
     for (i = 0; i < order.length; i++) {
       def = widgetDef(order[i]);
       if (!def) continue;
+      if (def.key === "timer" && !state.kids) continue;
+      if (def.key === "toppicks" && state.kids) continue;
+      if ((def.key === "myday" || def.key === "games") && !state.kids) continue;
+      if ((def.key === "nowplaying" || def.key === "matches") && state.kids) continue;
       if (!prefs.items[def.key] || !prefs.items[def.key].on) continue;
       card = widgetCard(def, prefs.items[def.key].size, ri, i);
       built.items.appendChild(card);
@@ -603,7 +1195,7 @@
     return built.row;
   }
   function renderAppsRow(ri) {
-    var built = homeRowEl(t("row_apps"), t("row_apps_hint"), "apps");
+    var built = homeRowEl(t("row_apps"), state.kids ? t("row_apps_hint_kids") : t("row_apps_hint"), "apps");
     var apps = visibleApps(), i, a, card;
     for (i = 0; i < apps.length; i++) {
       a = apps[i];
@@ -663,10 +1255,17 @@
     var grid = $("theme-grid"), i, th, card, sw;
     grid.innerHTML = "";
     $("themes-current").textContent = t("themes_now", { name: themeByKey(themeKey()).name });
+    /* Kids sees only the 5 kids themes (Android rule). The grid
+     * position counts rendered cards, not the full theme index —
+     * the 5 kids themes sit at indices 21-25 and would otherwise
+     * land on row 4 with a gap. */
+    var list = state.kids ? CEMBA_KIDS_THEMES : null, n = 0;
     for (i = 0; i < CEMBA_THEMES.length; i++) {
       th = CEMBA_THEMES[i];
+      if (list && list.indexOf(th.key) < 0) continue;
       card = el("div", "theme-card focusable");
-      card.setAttribute("data-row", String(Math.floor(i / 5))); card.setAttribute("data-col", String(i % 5)); /* 5 across: 5x318 + 4x22 = 1678 < 1808 content width */
+      card.setAttribute("data-row", String(Math.floor(n / 5))); card.setAttribute("data-col", String(n % 5)); /* 5 across: 5x318 + 4x22 = 1678 < 1808 content width */
+      n++;
       card.setAttribute("data-theme", th.key);
       if (th.photo) {
         var timg = document.createElement("img");
@@ -689,6 +1288,16 @@
 
   /* ---------- Live TV ---------- */
   function cats() {
+    /* Kids Live TV shows only the 3 Kids categories (Android rule)
+     * and opens straight on Kids live (category 0). Family sees the
+     * full 20 — the kids arrays are never mixed into it. */
+    if (state.kids) {
+      return [
+        { name: "Kids", channels: CEMBA_DATA.arrays.KIDS_LIVE },
+        { name: "Kids Series", channels: CEMBA_DATA.arrays.KIDS_SERIES },
+        { name: "Kids Movies", channels: CEMBA_DATA.arrays.KIDS_MOVIES }
+      ];
+    }
     /* Provider channels were loaded here from the removed setup screen;
      * with that screen gone there is no provider list to prepend. */
     return CEMBA_DATA.categories.slice();
@@ -823,7 +1432,24 @@
   function gamesPort() { return read("games_hdmi", ""); } /* "HDMI 1" / "HDMI 2" / "" */
   function gamesPortNum() { var p = gamesPort(); return p === "HDMI 2" ? 2 : 1; }
   function renderGames() {
-    var picker = $("games-picker"), main = $("games-main"), port = gamesPort();
+    var picker = $("games-picker"), main = $("games-main"), web = $("games-web"), port = gamesPort();
+    /* Kids: the 3 web games only — no HDMI stick here (the stick is
+     * the grown-ups' retro games; Jannah gets the browser games). */
+    if (state.kids) {
+      picker.classList.add("hidden"); main.classList.add("hidden"); web.classList.remove("hidden");
+      var rows = $("games-web-rows"); rows.innerHTML = "";
+      CEMBA_KIDS_GAMES.forEach(function (g, i) {
+        var row = el("div", "row focusable");
+        row.setAttribute("data-row", String(i)); row.setAttribute("data-col", "0");
+        row.setAttribute("data-action", "games:web:" + g.key);
+        var left = el("div"); left.appendChild(el("div", "row-title", g.name)); left.appendChild(el("div", "row-sub", g.sub + " · " + t("games_web_open")));
+        row.appendChild(left);
+        row.addEventListener("click", function () { runAction(this.getAttribute("data-action"), this); });
+        rows.appendChild(row);
+      });
+      return;
+    }
+    web.classList.add("hidden");
     if (!port) {
       picker.classList.remove("hidden"); main.classList.add("hidden");
       var rows = $("games-picker-rows"); rows.innerHTML = "";
@@ -992,7 +1618,7 @@
     /* Read Me screen (Settings → Read Me): what the app is and how to
      * use it, in the current language. The About line stays short in
      * Settings — the full explanation lives only here. */
-    var wrap = $("readme-body"), i, keys = ["readme_p1", "readme_p2", "readme_p3", "readme_p4", "readme_p5", "readme_p6", "readme_p7", "readme_p8"];
+    var wrap = $("readme-body"), i, keys = ["readme_p1", "readme_p2", "readme_p3", "readme_p4", "readme_p5", "readme_p6", "readme_p7", "readme_p8", "readme_p9"];
     wrap.innerHTML = "";
     for (i = 0; i < keys.length; i++) wrap.appendChild(el("p", "readme-p", t(keys[i])));
   }
@@ -1049,18 +1675,22 @@
   function openYouTube(url, label) {
     /* TIZEN: there is no Cobalt on a Samsung TV (Cobalt is the Android
      * build). The Samsung equivalent is TizenTube Old (v2.5.0, already
-     * installed on this TV). Launch it with
-     *   tizen.application.launch(TIZENTUBE_APP_ID, ...)
-     * — the app id is deliberately NOT guessed here; confirm it on the
-     * TV (Apps2Samsung lists it) before packaging. If no TizenTube,
-     * fall back to the TV's YouTube app / browser. In this preview the
-     * link just opens in a new tab. */
-    toast(t("toast_youtube", { label: label || "YouTube" }));
+     * installed on this TV) — but its app id is NOT confirmed (see the
+     * TIZENTUBE_APP_ID note at the top of this file: the id found in
+     * the public repo belongs to the newer standalone v2.1.1 build,
+     * not to TizenTube Old). So YouTube opens in the TV browser for
+     * now, with the honest note; in Kids the note says so plainly.
+     * In this preview the link just opens in a new tab. */
+    toast(t(state.kids ? "toast_yt_kids" : "toast_youtube", { label: label || "YouTube" }));
     try { window.open(url, "_blank"); } catch (e) {}
   }
   function playChannel(ch) {
     if (!ch || !ch.url) { toast(t("toast_nothing")); return; }
     if (ch.kind === 0 || ch.kind === 8 || ch.kind === 5) { openYouTube(ch.url, ch.name); return; }
+    /* kind 6 = website (Cartoony): no in-app WebView exists on Tizen
+     * (an iframe cannot embed another site's player), so it opens in
+     * the Samsung browser with the honest note. */
+    if (ch.kind === 6) { toast(t("toast_cartoony")); try { window.open(ch.url, "_blank"); } catch (e) {} return; }
     state.current = ch; state.triedAlt = false;
     showScreen("player");
     var isRadio = ch.kind === 7;
@@ -1294,6 +1924,131 @@
       if (parts[1] === "pick") { store("games_hdmi", parts[2]); toast(t("hdmi_saved", { p: parts[2] })); renderGames(); return; }
       if (parts[1] === "switch") { switchToHdmi(gamesPortNum()); return; }
       if (parts[1] === "change") { try { localStorage.removeItem("cemba_games_hdmi"); } catch (e) {} renderGames(); return; }
+      if (parts[1] === "web") {
+        /* Kids web game: opens in the TV browser (no Tizen version
+         * exists). Remote playability there is untested — the Games
+         * screen says so. */
+        var g = null, gi;
+        for (gi = 0; gi < CEMBA_KIDS_GAMES.length; gi++) if (CEMBA_KIDS_GAMES[gi].key === parts[2]) g = CEMBA_KIDS_GAMES[gi];
+        if (g) { toast(t("toast_game_browser", { name: g.name })); try { window.open(g.url, "_blank"); } catch (e) {} }
+        return;
+      }
+      return;
+    }
+    /* ---------- Kids (0.3.10) ---------- */
+    if (action === "grownups") {
+      /* The Grown-ups pill: PIN-gated, always. If no PIN exists yet
+       * it forces setup first (same flow as entering Kids). */
+      if (!pinHas()) { pinShow("setup", function () { showScreen("grownups"); }, null); return; }
+      pinShow("verify", function () { showScreen("grownups"); }, null);
+      return;
+    }
+    if (action === "timesup:grownups") {
+      /* Time's up: only Grown-ups → PIN → exit Kids releases it.
+       * Cancelling the PIN brings the Time's up screen straight
+       * back (self-healing — there is no way out without the PIN). */
+      pinShow("verify", function () { exitKids(); }, function () { showScreen("timesup"); });
+      return;
+    }
+    if (action === "bday:ok") { showScreen("home"); return; }
+    if (action.indexOf("grownups:") === 0) {
+      var gp = action.split(":");
+      if (gp[1] === "leave") { exitKids(); return; }
+      if (gp[1] === "limit") {
+        /* Cycle: no limit → 30 → 60 → 90 → 120 → no limit. */
+        var limits = [0, 30, 60, 90, 120], li = limits.indexOf(kidsLimitMin());
+        var gf = focused(), gr = gf ? gf.getAttribute("data-row") : "0", gc = gf ? gf.getAttribute("data-col") : "0";
+        store("kids_limit_min", String(limits[(li + 1) % limits.length]));
+        renderGrownups(); refocusMgr(gr, gc); return;
+      }
+      if (gp[1] === "bedtime") {
+        /* Cycle: off → 19:00 → 19:30 → 20:00 → 20:30 → 21:00 → off. */
+        var beds = ["", "19:00", "19:30", "20:00", "20:30", "21:00"], bi = beds.indexOf(kidsBedtime());
+        var gf2 = focused(), gr2 = gf2 ? gf2.getAttribute("data-row") : "0", gc2 = gf2 ? gf2.getAttribute("data-col") : "0";
+        store("kids_bedtime", beds[(bi + 1) % beds.length]);
+        renderGrownups(); refocusMgr(gr2, gc2); return;
+      }
+      if (gp[1] === "apps") { showScreen("kidsapps"); return; }
+      if (gp[1] === "reset") {
+        var gf3 = focused(), gr3 = gf3 ? gf3.getAttribute("data-row") : "0", gc3 = gf3 ? gf3.getAttribute("data-col") : "0";
+        store("kids_used_min", "0"); store("kids_used_date", kidsTodayStr());
+        store("kids_session_start", String(Date.now()));
+        toast(t("gu_reset_done")); renderGrownups(); refocusMgr(gr3, gc3);
+        return;
+      }
+      if (gp[1] === "pin-change") {
+        /* Verify the old PIN first, then set a new one. */
+        pinShow("verify", function () { pinShow("setup", function () { toast(t("pin_changed")); showScreen("grownups"); }, function () { showScreen("grownups"); }); }, function () { showScreen("grownups"); });
+        return;
+      }
+      if (gp[1] === "pin-remove") {
+        pinShow("verify", function () { try { localStorage.removeItem("cemba_pin"); } catch (e) {} toast(t("pin_removed")); showScreen("grownups"); }, function () { showScreen("grownups"); });
+        return;
+      }
+      return;
+    }
+    if (action.indexOf("mgk:") === 0) {
+      /* Kids apps allowlist manager: toggle / move / add. The key
+       * is segment 3 for move, 2 otherwise (same shape as mgrw:). */
+      var kp = action.split(":"), kkey = kp[1] === "move" ? kp[3] : kp[2], kprefs = kidsAppPrefs();
+      var kfocus = focused(), kr = kfocus ? kfocus.getAttribute("data-row") : "0", kc = kfocus ? kfocus.getAttribute("data-col") : "0";
+      if (kp[1] === "move") { kprefs.order = moveInOrder(kprefs.order.slice(), kkey, parseInt(kp[2], 10)); saveJson("cemba_kids_apps", kprefs); renderMgrKidsApps(); }
+      else if (kp[1] === "toggle") { kprefs.items[kkey] = kprefs.items[kkey] || { on: true }; kprefs.items[kkey].on = !kprefs.items[kkey].on; saveJson("cemba_kids_apps", kprefs); renderMgrKidsApps(); }
+      else if (kp[1] === "add") {
+        if (kprefs.order.indexOf(kkey) < 0) kprefs.order.push(kkey);
+        kprefs.items[kkey] = { on: true }; saveJson("cemba_kids_apps", kprefs); renderMgrKidsApps();
+        toast(t("app_added", { name: kkey }));
+      }
+      refocusMgr(kr, kc);
+      return;
+    }
+    if (action.indexOf("cal:") === 0) {
+      var cp = action.split(":");
+      if (cp[1] === "prev" || cp[1] === "next") {
+        var cal2 = state.cal || { y: 0, m: 0, view: "month" };
+        var dir = cp[1] === "next" ? 1 : -1;
+        cal2.m += dir;
+        if (cal2.m < 0) { cal2.m = 11; cal2.y--; }
+        if (cal2.m > 11) { cal2.m = 0; cal2.y++; }
+        cal2.view = "month";
+        state.cal = cal2;
+        renderCalendar();
+        var navs = document.querySelectorAll("#cal-switch .mgr-btn"), nq;
+        for (nq = 0; nq < navs.length; nq++) if (navs[nq].getAttribute("data-action") === action) { setFocus(navs[nq]); break; }
+        return;
+      }
+      if (cp[1] === "view") {
+        var cal = state.cal || { y: 0, m: 0, view: "month" };
+        if (cp[2] === "today") {
+          var np = torontoParts(Date.now());
+          cal.y = np.y; cal.m = np.m; cal.view = "month";
+        } else cal.view = cp[2];
+        state.cal = cal;
+        renderCalendar();
+        /* Focus the same view button after the re-render. */
+        var btns = document.querySelectorAll("#cal-switch .mgr-btn"), bq;
+        for (bq = 0; bq < btns.length; bq++) if (btns[bq].getAttribute("data-action") === action) { setFocus(btns[bq]); break; }
+        return;
+      }
+      return;
+    }
+    if (action === "caledit:text") {
+      var ds = state.calDay; if (!ds) return;
+      var cc = calCustom(), cur = cc[ds] || { text: "", pic: null };
+      var v = window.prompt(t("cal_text_prompt", { d: ds }), cur.text || "");
+      if (v === null) return;
+      v = v.replace(/^\s+|\s+$/g, "");
+      if (!v && !cur.pic) delete cc[ds]; else { cur.text = v; cc[ds] = cur; }
+      saveJson("cemba_kids_calendar", cc);
+      toast(t("cal_edit_saved"));
+      renderCalEdit();
+      return;
+    }
+    if (action === "caledit:clear") {
+      var ds2 = state.calDay; if (!ds2) return;
+      var cc2 = calCustom(); delete cc2[ds2]; saveJson("cemba_kids_calendar", cc2);
+      toast(t("cal_edit_cleared"));
+      showScreen("calendar");
       return;
     }
   }
@@ -1323,13 +2078,25 @@
   }
   function widgetDef(key) { var i; for (i = 0; i < CEMBA_WIDGET_DEFS.length; i++) if (CEMBA_WIDGET_DEFS[i].key === key) return CEMBA_WIDGET_DEFS[i]; return null; }
   function widgetPrefs() {
-    var p = loadJson("cemba_widgets", null);
-    /* 0.3.8 default order: Sun, Now Playing, Matches today, Top
-     * movies & series. Weather is NOT here any more — it lives in the
-     * header corner block; Clock was removed in 0.3.8 for the same
-     * reason (the time is in the corner block too). An old saved
-     * order that still lists "weather" or "clock" is skipped in
-     * renderWidgetsRow (no widget def for either any more). */
+    /* Per-profile prefs (0.3.10): Kids has its own order under
+     * cemba_widgets_kids — Timer, My Day, Sun, Games (Bacem: "Not
+     * the same widgets for kids please" — the Kids row must NOT
+     * copy the Family row, so Now Playing / Matches never enter
+     * it). Top movies is Family-only and never enters the Kids
+     * order either. A saved Kids order from the earlier prep build
+     * is normalised here: Family widgets are dropped, missing Kids
+     * widgets are appended in the fixed order. */
+    var key = state.kids ? "cemba_widgets_kids" : "cemba_widgets";
+    var p = loadJson(key, null);
+    if (state.kids) {
+      var KIDS_ORDER = ["timer", "myday", "sun", "games"], ko = [], ki, kk;
+      var kidsItems = { timer: { on: true, size: 1 }, myday: { on: true, size: 1 }, sun: { on: true, size: 1 }, games: { on: true, size: 1 } };
+      if (!p || !p.order || !p.items) return { order: KIDS_ORDER.slice(), items: kidsItems };
+      for (ki = 0; ki < p.order.length; ki++) if (KIDS_ORDER.indexOf(p.order[ki]) >= 0 && ko.indexOf(p.order[ki]) < 0) ko.push(p.order[ki]);
+      for (ki = 0; ki < KIDS_ORDER.length; ki++) { kk = KIDS_ORDER[ki]; if (ko.indexOf(kk) < 0) ko.push(kk); if (!p.items[kk]) p.items[kk] = { on: true, size: 1 }; }
+      p.order = ko;
+      return p;
+    }
     if (!p || !p.order || !p.items) return { order: ["sun", "nowplaying", "matches", "toppicks"], items: { sun: { on: true, size: 1 }, nowplaying: { on: true, size: 1 }, matches: { on: true, size: 1 }, toppicks: { on: true, size: 1 } } };
     return p;
   }
@@ -1353,13 +2120,16 @@
        * brand, not one of his custom apps, and not something he
        * explicitly turned on in the chooser is switched OFF here, so
        * the row shows only real apps. It stays in the order (visible
-       * in the chooser as OFF) so he can turn it back on any time. */
+       * in the chooser as OFF) so he can turn it back on any time.
+       * 0.3.10: the gate is hasBrandTile, not brandForApp —
+       * brandForApp matches addable apps by ID even without a tile
+       * (Samsung TV Plus), which let them survive this migration. */
       var changed = false;
       for (i = 0; i < p.order.length; i++) {
         var nm = p.order[i];
         if (p.custom && p.custom[nm]) continue;
         if (p.explicit[nm]) continue;
-        if (brandForApp(nm, null)) continue;
+        if (hasBrandTile(nm, null)) continue;
         if (p.items[nm] && p.items[nm].on) { p.items[nm].on = false; changed = true; }
       }
       if (changed) saveJson("cemba_apps", p);
@@ -1734,6 +2504,24 @@
     return ri;
   }
 
+  /* My Day text (0.3.10, Kids-only widget): today's plans straight
+   * from the calendar data — a grown-up's custom event first, then
+   * the birthday, then the weekly event; "Nothing special today"
+   * when the day is empty. The sub-line says why there is no
+   * school (PD / holiday / stat / summer), otherwise the date. */
+  function myDayText() {
+    var info = calDayInfo(kidsTodayStr()), line, sub;
+    if (info.custom && info.custom.text) line = info.custom.text;
+    else if (info.birthday) line = t("cal_birthday");
+    else if (info.weekly) line = info.weekly.text;
+    else line = t("myday_nothing");
+    if (info.noschool === "pd") sub = t("cal_pd");
+    else if (info.noschool === "holiday") sub = t("cal_holiday");
+    else if (info.noschool === "stat") sub = t("cal_stat");
+    else if (info.noschool === "summer") sub = t("cal_summer");
+    else sub = fmtDate(new Date());
+    return { line: line, sub: sub };
+  }
   function widgetCard(def, size, ri, ci) {
     var card = el("div", "widget focusable " + sizeClass(size));
     card.setAttribute("data-row", String(ri)); card.setAttribute("data-col", String(ci)); card.setAttribute("data-hrow", "widgets");
@@ -1773,6 +2561,30 @@
       }
       card.appendChild(el("div", "w-chev", ">"));
       card.addEventListener("click", function () { showScreen("movies"); });
+    } else if (def.key === "timer") {
+      /* Timer (0.3.10, Kids-only): minutes left today, or the
+       * bedtime. Tap is PIN-gated (Grown-ups settings). The text is
+       * updated in place by updateTimerWidget() so the tick never
+       * steals focus with a re-render. */
+      var tx = kidsTimerText();
+      card.appendChild(el("div", "w-big", "⏱"));
+      card.appendChild(el("div", "w-line", tx.line));
+      if (tx.sub) card.appendChild(el("div", "w-small-line", tx.sub));
+    } else if (def.key === "myday") {
+      /* My Day (0.3.10, Kids-only): today's plans from the calendar
+       * data. Tap opens the Calendar tab. */
+      var md = myDayText();
+      card.appendChild(el("div", "w-line", md.line));
+      if (md.sub) card.appendChild(el("div", "w-small-line", md.sub));
+      card.appendChild(el("div", "w-chev", ">"));
+      card.addEventListener("click", function () { showScreen("calendar"); });
+    } else if (def.key === "games") {
+      /* Games shortcut (0.3.10, Kids-only): tap opens the Kids
+       * Games tab with the 3 web games. */
+      card.appendChild(el("div", "w-line", t("widget_games_line")));
+      card.appendChild(el("div", "w-small-line", t("games_web_open")));
+      card.appendChild(el("div", "w-chev", ">"));
+      card.addEventListener("click", function () { showScreen("games"); });
     } else if (def.key === "sun") {
       if (state.wx) {
         card.appendChild(el("div", "w-big", "☀ " + state.wx.rise));
@@ -1811,6 +2623,18 @@
    * instead. Launch still works via tizen.application.launch, which IS
    * accepted. The row is never empty because of this. */
   function visibleApps() {
+    /* Kids: only the allowlist (cemba_kids_apps) — YouTube Kids by
+     * default — chosen in Grown-ups settings. Family: the chooser
+     * order as before. */
+    if (state.kids) {
+      var kprefs = kidsAppPrefs(), ksrc = kidsAllApps(), kout = [], ki, ka, kbyName = {};
+      for (ki = 0; ki < ksrc.length; ki++) kbyName[ksrc[ki].name] = ksrc[ki];
+      for (ki = 0; ki < kprefs.order.length; ki++) {
+        ka = kbyName[kprefs.order[ki]];
+        if (ka && kprefs.items[ka.name] && kprefs.items[ka.name].on) kout.push(ka);
+      }
+      return kout;
+    }
     var prefs = appPrefs(), src = allApps(), out = [], i, a;
     if (state.appOrderOverride) prefs = { order: state.appOrderOverride, items: prefs.items };
     var byName = {};
@@ -1853,10 +2677,23 @@
     return n;
   }
   function brandForApp(name, id) {
-    var i, e, n = normAppName(name), en, tail;
+    var i, e, n = normAppName(name), en, tail, j;
     var list = CEMBA_TIZEN_APPS.concat(CEMBA_ADDABLE_APPS);
     if (id) for (i = 0; i < list.length; i++) { e = list[i]; if (e.id === id || (e.alt && e.alt === id)) return e; }
     for (i = 0; i < list.length; i++) { e = list[i]; if (e.logo && normAppName(e.name) === n) return e; }
+    /* PREFIX (0.3.10, Bacem's 0.3.9 photo): the TV's real name can
+     * carry a version with a "v" ("TizenTube-old v2.5.0" →
+     * "tizentubeoldv", which the strip loop cannot reduce), a
+     * different suffix ("Morph Launcher" → "morphlauncher"), or be
+     * truncated in the row ("Morph Launch…"). A normalised name
+     * that STARTS WITH a brand prefix gets that brand's tile — the
+     * exact full name is never relied on. "youtubekids" is checked
+     * FIRST so YouTube Kids never matches YouTube. */
+    for (i = 0; i < BRAND_PREFIXES.length; i++) {
+      if (n.indexOf(BRAND_PREFIXES[i][0]) === 0) {
+        for (j = 0; j < list.length; j++) if (list[j].name === BRAND_PREFIXES[i][1]) return list[j];
+      }
+    }
     for (i = 0; i < list.length; i++) {
       e = list[i]; if (!e.logo) continue;
       en = normAppName(e.name);
@@ -1865,6 +2702,36 @@
     }
     return null;
   }
+  /* Brand prefixes for the prefix match above (canonical names must
+   * exist in CEMBA_TIZEN_APPS / CEMBA_ADDABLE_APPS). */
+  var BRAND_PREFIXES = [
+    ["youtubekids", "YouTube Kids"],
+    ["tizentube", "TizenTube"],
+    ["morph", "Morph TV"],
+    ["netflix", "Netflix"],
+    ["pluto", "Pluto TV"],
+    ["plex", "Plex"],
+    ["stremio", "Stremio"],
+    ["tubi", "Tubi"],
+    ["youtube", "YouTube"],
+    ["primevideo", "Prime Video"],
+    ["spotify", "Spotify"]
+  ];
+  /* True only when the app has a REAL TILE (0.3.10 fix, Bacem's
+   * 0.3.9 photo: "Music TV" and "Samsung TV Plus" were still on
+   * Home). brandForApp matches ANY curated entry by ID — including
+   * the addable list (Samsung TV Plus id 3202405035480, Disney+,
+   * TikTok, ...), which have no tile. So the 0.3.8 migration
+   * ("skip known brands") and the loadTvApps auto-add ("add known
+   * brands") both treated those no-tile apps as brands: Samsung TV
+   * Plus was auto-added ON by its ID on a fresh install, and any
+   * TV-reported app whose ID collides with an addable ID was added
+   * ON with initials (Music TV). The gates below now require a
+   * tile: a no-tile app is off Home by default and stays off until
+   * Bacem explicitly turns it on in the chooser (explicit/custom
+   * entries are never touched by either gate). If he does turn one
+   * on, it keeps its initials — honest, no invented logo. */
+  function hasBrandTile(name, id) { var b = brandForApp(name, id); return !!(b && b.logo); }
   function loadTvApps() {
     if (typeof tizen === "undefined" || !tizen.application || !tizen.application.getAppsInfo) return;
     try {
@@ -1895,10 +2762,15 @@
          * NOT added — it only appears in the chooser (Settings →
          * Apps → "On this TV") so Bacem can add it himself if he
          * ever wants it. Legacy auto-adds already in the order were
-         * switched off by the appPrefs() migration above. */
+         * switched off by the appPrefs() migration above.
+         * 0.3.10: the gate is hasBrandTile — the old brandForApp
+         * gate matched addable apps by ID even without a tile, so
+         * Samsung TV Plus (id 3202405035480) and any TV app whose
+         * ID collides with an addable ID (Music TV) were auto-added
+         * ON with initials on a fresh install. */
         var prefs = appPrefs(), changed = false, j;
         for (j = 0; j < apps.length; j++) {
-          if (prefs.order.indexOf(apps[j].name) < 0 && brandForApp(apps[j].name, apps[j].id)) {
+          if (prefs.order.indexOf(apps[j].name) < 0 && hasBrandTile(apps[j].name, apps[j].id)) {
             prefs.order.push(apps[j].name); prefs.items[apps[j].name] = { on: true }; changed = true;
           }
         }
@@ -2080,8 +2952,10 @@
     }
     /* Long-press start: Enter on an app circle does NOT launch yet —
      * the keyup decides (hold = organise, tap = launch). Repeats
-     * while held just re-enter here with holdCard already set. */
-    if (k === 13 && state.screen === "home" && cur && cur.getAttribute("data-hrow") === "apps") {
+     * while held just re-enter here with holdCard already set.
+     * Family only: in Kids the apps row is the allowlist, organised
+     * in Grown-ups settings — Jannah must not move apps by holding. */
+    if (k === 13 && !state.kids && state.screen === "home" && cur && cur.getAttribute("data-hrow") === "apps") {
       if (!holdCard) { holdCard = cur; holdStart = Date.now(); if (cur.classList) cur.classList.add("holding"); }
       e.preventDefault(); return;
     }
@@ -2100,7 +2974,18 @@
       if (k === 37) { if (ti > 0) setFocus(tabs[ti - 1]); e.preventDefault(); return; }
       if (k === 39) { if (ti < tabs.length - 1) setFocus(tabs[ti + 1]); e.preventDefault(); return; }
       if (k === 40 || k === 13) {
-        if (tkey === "home") { setFocus(contentFocusables()[0] || null); }
+        if (tkey === "home") {
+          /* OK on Home ALWAYS lands on Home (0.3.10 fix, Bacem:
+           * "Home tab does nothing"): the old code only moved focus
+           * to the current screen's first card for both keys, so
+           * from Live TV / Top picks / Games / Themes nothing
+           * happened. Down still enters the page (existing
+           * behaviour); OK navigates home and focuses the first
+           * widget row (goHomeTab). */
+          if (k === 13) goHomeTab();
+          else setFocus(contentFocusables()[0] || null);
+        }
+        else if (tkey === "kids") { enterKids(); }
         else if (tkey) openTab(tkey);
         else runAction(cur.getAttribute("data-action"), cur);
         e.preventDefault(); return;
@@ -2168,17 +3053,10 @@
     tickClock(); setInterval(tickClock, 30000);
     document.addEventListener("keydown", onKey, true); /* capture: see onKey */
     document.addEventListener("keyup", onKeyUp, true); /* long-press resolve */
-    /* Mouse/touch clicks on the sticky tab bar and Manage pills (D-pad
-     * Enter uses onKey/activate() instead — both end up in the same
-     * openTab/runAction). Tabs and pills live outside every .screen,
-     * so they need their own listeners here. The Wi-Fi / Settings
-     * pills share the tab bar row (class .tab) but carry a data-action
-     * instead of a data-tab, so clicks on them run the action. */
-    var tabs = document.querySelectorAll("#tabbar .tab"), ti;
-    for (ti = 0; ti < tabs.length; ti++) tabs[ti].addEventListener("click", function () {
-      if (this.getAttribute("data-tab") !== null) openTab(this.getAttribute("data-tab"));
-      else if (this.getAttribute("data-action")) runAction(this.getAttribute("data-action"), this);
-    });
+    /* The tab bar is built by JS (buildTabBar, 0.3.10): Family and
+     * Kids have different tabs, and its click listeners are attached
+     * there. D-pad Enter uses onKey/activate() instead — both end up
+     * in the same openTab/runAction/enterKids. */
     /* Wi-Fi dot follows the real connection state (navigator.onLine),
      * in the header and on the Wi-Fi screen. */
     updateWifiDot();
@@ -2186,6 +3064,18 @@
     window.addEventListener("offline", updateWifiDot);
     var params = q();
     if (params.lang && (params.lang === "fr" || params.lang === "ar" || params.lang === "en")) store("lang", params.lang); /* preview preset only: ?lang=fr / ?lang=ar */
+    /* Kids mode is re-asserted on launch (Android v3.38 lesson): a
+     * persisted kids_mode comes back guarded — the kids theme, the
+     * kids tab bar, and the timer check. ?kids=1 is a preview preset
+     * only: it enters Kids directly (no PIN) for screenshots. */
+    state.kids = read("kids_mode", "0") === "1";
+    if (params.kids === "1") {
+      store("kids_mode", "1"); state.kids = true;
+      saveTheme("kids");
+      store("kids_used_date", kidsTodayStr());
+      store("kids_session_start", String(Date.now()));
+    }
+    buildTabBar();
     applyLang();
     if (params.bg) { var bi; for (bi = 0; bi < CEMBA_BG_PHOTOS.length; bi++) if (CEMBA_BG_PHOTOS[bi].id === params.bg) saveBg({ type: "bundled", id: params.bg }); } /* preview preset only: ?bg=sunset etc. */
     applyBackground();
@@ -2203,6 +3093,10 @@
     fetchWeather();
     updateCorner();
     loadTvApps();
+    /* Kids timer: 60-second tick + recompute when the app comes back
+     * to the foreground (Jannah returning from another app). */
+    setInterval(kidsTick, 60000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) kidsTick(); });
     /* 0.3.7 widgets: fetch only what is actually on Home (cached:
      * matches 30 min, Tubi titles 6 h). */
     if (widgetOn("matches")) fetchMatches();
@@ -2234,8 +3128,15 @@
     else if (params.screen === "readme") showScreen("readme");
     else if (params.screen === "photos") showScreen("photos");
     else if (params.screen === "player") showScreen("livetv");
+    else if (params.screen === "calendar") showScreen("calendar");
+    else if (params.screen === "grownups") showScreen("grownups");
+    else if (params.screen === "kidsapps") showScreen("kidsapps");
+    else if (params.screen === "timesup") showScreen("timesup");
+    else if (params.screen === "caledit") showScreen("caledit");
+    else if (params.screen === "birthday") showScreen("birthday");
     else showScreen("home");
     if (params.tab) openTab(params.tab); /* preview preset only: ?tab=livetv etc. opens that section full (a stale tab falls back to Home) */
+    maybeShowBirthday(); /* Dec 29, once that day, in Kids only */
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

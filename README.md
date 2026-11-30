@@ -32,7 +32,7 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   git-ignored — releases carry the `.wgt`, git carries the source.
 - **version.json** at the repo root carries the latest version, like
   Android's: `{"versionCode":10,"versionName":"0.3.9","wgtUrl":"…/releases/download/v0.3.9/CembaHome-Tizen-0.3.9.wgt","notes":"…"}`.
-  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10 — bump the code on every
+  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10, 0.3.10 is 11 — bump the code on every
   release, or the app cannot tell a newer version apart.
 - **Automatic update check** (`js/app.js`, modelled on Android
   v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
@@ -73,7 +73,7 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   for a sideloaded web app.)
 - **Releases:** v0.3.1 through v0.3.7 are all published with their
   `.wgt` assets, verified by download (v0.3.7: tag v0.3.7, Latest,
-  sha256 `03a1400b…8376`); v0.3.8 released (tag v0.3.8, .wgt 3.2 MB, sha256 `9e67e8e1…57c9a`, verified by download); v0.3.9 built, release publishing.
+  sha256 `03a1400b…8376`); v0.3.8 released (tag v0.3.8, .wgt 3.2 MB, sha256 `9e67e8e1…57c9a`, verified by download); v0.3.9 released (tag v0.3.9, .wgt 3.2 MB, sha256 `02d78648…be090`, verified by download); v0.3.10 built, release publishing.
 - **Binary assets:** the GitHub push carries text files only
   (the connector that pushes to GitHub accepts UTF-8 text, not
   binary), so `icon.png`, `img/bg-*.jpg`, `img/logos/*.png` (125
@@ -86,6 +86,45 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   (`icon.png`, 512×512) — the Android version has the Android mark
   at the bottom instead of the Tizen mark; the two icons are built
   from the same violet lion C.
+
+## 0.3.10 — Kids profile + Home-tab fix + logo prefix matching (built 2026-11-30, versionCode 11)
+
+Bacem's go-ahead: "Yes but the 3 games", "do it as it is now", "Build". Verified in the headless harness (`/tmp/tizen0310/verify0310.js`, stubbed `tizen` + `webapis` + offline `fetch`): **110/110 keyboard-only checks pass, 0 page errors** — 95 for the Kids profile + Home-tab fix + logos, plus 15 more after Bacem's "Not the same widgets for kids please" (Kids row is Timer · My Day · Sun · Games). Screenshots in `previews/`: `kids-home.png`, `kids-live-tv.png`, `pin.png`, `kids-timesup.png`, `kids-games.png`, `kids-calendar.png`, `kids-birthday.png`, `grownups.png`, `home-0310-family.png`.
+
+### Kids profile (his call, full Kids like Android)
+
+- **Switching.** A Kids tab sits on the tab bar (Family). Tapping it enters Kids (PIN setup forced the first time — no default PIN). In Kids the tab bar becomes Kids-only (Home, Live TV, Games, Themes, Calendar); the Settings / Wi-Fi pills are hidden, replaced by one **Grown-ups** pill that asks for the PIN. Leaving Kids always asks for the PIN. `cemba_kids_mode` in localStorage, re-asserted on launch (the Android v3.38 lesson). Entering Kids saves the Family theme (`cemba_family_theme`) and applies `kids`; leaving restores it. The Themes picker in Kids shows only the 5 kids themes (kids, pokemon, conan, spongebob, pawpatrol).
+- **PIN.** No default — first entry forces setup (enter 4 digits twice). Stored plaintext as `cemba_pin` in localStorage, same as Android's `app_pin` — a living-room lock, not a vault (said so in the code comment and in Read Me). On-screen numeric keypad (0–9 grid, D-pad + OK, 4 dots, Cancel on Back). Wrong PIN → toast; 3 wrong tries → 30-second lockout. PIN gates: leaving Kids, Grown-ups settings, PIN change/remove, calendar edit.
+- **Kids home.** Tabs only, no rows below apps (0.3.6 rule). Widgets: Timer · My Day · Sun · Games — NOT the Family row (Bacem: "Not the same widgets for kids please"). My Day shows today's plans from the calendar data (weekly event, PD/holiday "No school", birthday, custom event; "Nothing special today" when empty) and opens the Calendar tab; Games is a shortcut to the Kids Games tab. Now Playing / Matches / Top movies never enter Kids. Your-apps row shows only the `cemba_kids_apps` allowlist (default: YouTube Kids only). Live TV in Kids shows only the 3 Kids categories (Kids 25, Kids Series 4, Kids Movies 1) and opens straight on Kids live. The 25 KIDS_LIVE channels + KIDS_SERIES (Pokemon, Conan, Smurfs, Cartoony) + KIDS_MOVIES (Conan Movies) from `js/data.js` are wired to the UI. Cartoony is a website (kind 6) — `playChannel` now handles kind 6 with the browser fallback instead of falling through to AVPlay.
+- **Kids Games — the 3 web games (his call).** PBS Kids Games, Starfall, Duolingo ABC web — opened in the TV browser via `window.open`, clearly labelled as opening in the TV browser. Remote playability on the TV browser is unknown — the on-TV test is the proof. The 9 Android games cannot run on Tizen.
+- **Timer + bedtime.** Keys `cemba_kids_limit_min` (0 = no limit), `cemba_kids_used_min` + `cemba_kids_used_date`, `cemba_kids_session_start`, `cemba_kids_bedtime` ("HH:MM"). 60-second `setInterval` tick + recompute on screen change and `visibilitychange` (wall-clock from session start, so YouTube Kids time is charged when she returns — but NOTHING enforces while she is outside the app: stated honestly in the UI and in Read Me). At time-up or bedtime: ring (Web Audio beep ×3), full-screen "Time's up — ask a grown-up" blocking Back and every tab; only Grown-ups → PIN → exit Kids releases it; cancelling the PIN brings the screen straight back (self-healing). Timer widget shows minutes left; tapping it is PIN-gated. Bedtime blocks entering Kids from bedtime until 07:00. **Bug the harness caught (fixed in this prep):** `kidsTick()` runs at the end of every `showScreen()`, so opening the PIN from Time's up bounced straight back to Time's up — the lock could never be released. `kidsTick()` now skips the re-show while the PIN screen is open (the PIN is a gate, not an escape; cancelling returns to Time's up by itself, and the next screen change re-checks). Also fixed in this prep: the bedtime formula for a bedtime after midnight (was `nowMin >= bedMin || nowMin < 420`, which blocks all day for bedtime 00:00; now correct for both sides of 07:00).
+- **Grown-ups settings.** Daily limit (cycle 0/30/60/90/120), bedtime (cycle off/19:00/19:30/20:00/20:30/21:00), kids apps allowlist, reset today's timer, PIN change/remove. Focus stays on the row after each cycle (the `refocusMgr` pattern); the PIN keypad keeps focus on the key just pressed; the calendar picture picker keeps focus on the picked picture.
+- **Calendar (Kids only).** Month/week views + Today + ◀/▶ month navigation; L'Harmonie 2026–2027 PD days (Sep 2, Sep 3, Oct 26, Nov 27, Feb 5, Jun 4, Jun 30) + board/stat holidays baked in as data; Jannah's week (Mon swimming 17h, Tue/Wed Madame Robin Jack, Thu art, Fri pizza, Sat/Sun family + popsicle, Sun with little sister) with the 9 pictures from the tablet design (`img/cal-pics/`, copied from the kids-launcher drawables); tap a day with the grown-ups PIN to edit text / add one event with a picture; Dec 29 birthday popup ("Joyeux anniversaire, Jannah!" with cake) once that day.
+- **Language.** 90 new keys × EN/FR/AR — 364 keys per language, equal counts. Storybook is OUT (no French TTS on Tizen). Continue watching Kids is OUT (no Continue watching on Tizen). Read Me gained `readme_p9` (Kids profile paragraph incl. the honest timer limit + PIN plaintext note).
+- **Preview presets (not on-TV paths):** `?kids=1` enters Kids directly with no PIN; `?screen=calendar|grownups|kidsapps|timesup|caledit|birthday` with `?kids=1`. PIN setup itself was tested via real keyboard from the Kids tab, not via preset.
+
+### TizenTube Old app ID — NOT resolved (deliberate, do not guess)
+
+Checked the public repo reisxd/TizenTube on 2026-11-30: `standalone/config.xml` (main, v2.1.1) declares widget id `https://tizentube.app`, app id `xvvl3S1TT1.TizenTubeStandalone`, package `xvvl3S1TT1`, metadata pkgid `com.samsung.tv.cobalt`, nativeID `com.samsung.tv.cobalt-yt` — but that is the NEWER standalone build, NOT the installed "TizenTube Old v2.5.0" (TizenTubeOld.wgt, for Tizen 3/4/5/5.5 per the repo's docs/README.md; no v2.5.0 tag exists in the repo). Wiring it would launch a different app or fail. `TIZENTUBE_APP_ID` stays `null`, with the finding documented in the code comment. YouTube / series / movies open in the TV browser with the honest note (`toast_youtube` corrected in all 3 languages — it used to claim TizenTube). **The ID question stays open for Bacem: read the real ID in Apps2Samsung on his phone.**
+
+### Home-tab fix (Bacem: "Home tab does nothing")
+
+Cause: `onKey`'s tab branch, OK on Home only did `setFocus(contentFocusables()[0])` — no navigation; from other screens it focused that screen's first element, on Home it only refocused the first widget. The mouse click path did call `openTab("home")`, but remote OK is a keydown with preventDefault, which kills the click — so on the TV the click path never fires. Fix: new `goHomeTab()` — `showScreen("home")` + scrollTop=0 + focus the first content focusable; OK on Home now navigates (Down keeps the old behaviour — focus first content). Verified keyboard-only from Live TV, Top picks, Games, Themes and Home itself: OK on Home lands on the home screen and focuses the first widget row every time.
+
+### Logos STILL missing on the TV (0.3.9 photo) — prefix matching + tile gate
+
+The photo showed Netflix ✓, Pluto ✓, Stremio ✓, Plex ✓, Tubi ✓ — but TizenTube still "TI" initials, Morph "MO" (the TV calls it "Morph Launcher"), plus system apps "Music TV" ("MU") and "Samsung TV Plus" ("SA") in the row.
+
+1. **Prefix matching.** The 0.3.9 matcher still failed on the REAL runtime names: "TizenTube-old v2.5.0" normalises to "tizentubeoldv" (the "v" breaks the strip loop) and "Morph Launcher" to "morphlauncher" — both null. `brandForApp()` now matches on normalised-name PREFIX: "youtubekids" checked FIRST as the guard (must NOT match YouTube), then tizentube, morph, netflix, pluto, plex, stremio, tubi, youtube, primevideo, spotify. Verified against the photo's exact list in the harness: TizenTube (both "TizenTube-old-2.5.0" and "TizenTube-old v2.5.0") and Morph Launcher show real tiles.
+2. **System apps — the migration hole.** A simulation of the 0.3.7→0.3.9 upgrade showed the 0.3.8 migration DOES switch off Music TV / Network status / RM service / AVControl when they are in the saved order — so the on-TV cause is the `loadTvApps` auto-add gate on a fresh install (or an ID collision): any TV-reported app whose ID is in the addable list gets auto-added ON with initials. The ID check had no logo requirement — `brandForApp("Samsung TV Plus", "3202405035480")` returned the entry via ID match even though Samsung TV Plus has no logo. New `hasBrandTile(name, id)` helper — both the migration gate and the auto-add gate now require a real tile, not just list membership. Explicit/custom entries are never touched by either gate; if Bacem explicitly turns a no-logo app on in the chooser it keeps initials (honest, no invented Samsung TV Plus logo). Verified with the photo's exact list: Music TV, Samsung TV Plus, Network status, RM service, AVControl, Add_Channels, AgingApp, App all hidden by default on a fresh install.
+
+### What still needs on-TV proof
+
+- Kids profile end to end (enter with PIN, timer counts down in real use, Time's up on the real TV, bedtime block, calendar edit with PIN).
+- The 3 web games in the TV browser (remote playability unknown — PBS Kids Games / Starfall / Duolingo ABC may or may not be navigable with the remote).
+- TizenTube app ID (see above — read it in Apps2Samsung).
+- The 0.3.8 migration hole fix on HIS TV (his saved order may already carry the system apps ON from the 0.3.9 install — the migration runs once on upgrade; if they are still there after installing 0.3.10, the saved order predates the gate and needs a look).
+- Home-tab fix on the real remote (verified keyboard-only in the harness).
 
 ## 0.3.9 — Plex/Stremio/Tubi logos + TizenTube-old matching fix (built 2026-11-30, versionCode 10)
 

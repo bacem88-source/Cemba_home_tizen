@@ -4,9 +4,11 @@
  * Nothing invented: every name, subtitle, URL, colour, initials and kind
  * is copied verbatim from the Ch[] arrays there. Category membership
  * follows LiveTvActivity.refresh() (cat 0-10, 14-22). Kids categories
- * (11 Kids Movies, 12 Kids Series, 13 Kids live) are EXCLUDED - out of
- * the approved Tizen scope (no Kids profile). Radio + Podcasts are the
- * v1.1 additions (verified 2026-11-29 in the Android source comments).
+ * (11 Kids Movies, 12 Kids Series, 13 Kids live) are in the data but
+ * were out of scope until 0.3.10 wired them into the Kids profile
+ * (see cats() in js/app.js — Family never sees them). Radio +
+ * Podcasts are the v1.1 additions (verified 2026-11-29 in the Android
+ * source comments).
  * kind: 0 = YouTube live (opens in TizenTube on the TV), 1 = free HLS,
  *   5 = series title (YouTube playlist), 7 = radio (audio), 8 = podcast
  *   (YouTube channel). ua:'desktop' = L'Equipe, needs a desktop Chrome UA.
@@ -5823,7 +5825,59 @@ var CEMBA_WIDGET_DEFS = [
  { key: "sun", name: "Sun", sub: "Sunrise & sunset · Kitchener" },
  { key: "nowplaying", name: "Now Playing", sub: "What is playing now" },
  { key: "matches", name: "Matches today", sub: "Today's football · ESPN" },
- { key: "toppicks", name: "Top movies & series", sub: "Trending · Tubi" }
+ { key: "toppicks", name: "Top movies & series", sub: "Trending · Tubi" },
+ /* Timer is Kids-only (0.3.10): it never enters the Family order —
+  * renderWidgetsRow skips it outside Kids mode, and the Family
+  * widgets manager never lists it. My Day + Games are Kids-only too
+  * (0.3.10, Bacem: "Not the same widgets for kids please") — the
+  * Kids row is Timer · My Day · Sun · Games, never the Family row. */
+ { key: "timer", name: "Timer", sub: "Kids time left" },
+ { key: "myday", name: "My Day", sub: "Today's plans" },
+ { key: "games", name: "Games", sub: "Play a game" }
+];
+/* Kids profile (0.3.10, Android v1.1 parity): the 3 web games Bacem
+ * picked — PBS Kids Games, Starfall, Duolingo ABC — open in the TV
+ * browser (window.open). No Tizen versions exist for the 9 Android
+ * games, so these three ARE the whole Kids Games tab. Remote
+ * playability in the Samsung browser is untested — the UI says so. */
+var CEMBA_KIDS_GAMES = [
+ { key: "pbs", name: "PBS Kids Games", sub: "Games from PBS Kids", url: "https://pbskids.org/games", color: "#1B5E20", init: "PK" },
+ { key: "starfall", name: "Starfall", sub: "Reading & phonics games", url: "https://www.starfall.com", color: "#E65100", init: "SF" },
+ { key: "abc", name: "Duolingo ABC", sub: "Learn to read, ages 3-8", url: "https://abc.duolingo.com", color: "#58CC02", init: "AB" }
+];
+/* The 5 kids themes only — the Kids Themes picker shows just these. */
+var CEMBA_KIDS_THEMES = ["kids", "pokemon", "conan", "spongebob", "pawpatrol"];
+/* Kids calendar (0.3.10, L'Harmonie 2026-2027, verified 2026-11-20
+ * in the official L'Harmonie PDF): PD days + board/stat holidays
+ * baked in as data. Jannah's week (her own words): Mon swimming 17h,
+ * Tue/Wed Madame Robin Jack, Thu art, Fri pizza, Sat/Sun family +
+ * popsicle, Sun with her little sister. Custom events are stored in
+ * localStorage (cemba_kids_calendar), never here. */
+var CEMBA_CAL_PD = ["2026-09-02", "2026-09-03", "2026-10-26", "2026-11-27", "2027-02-05", "2027-06-04", "2027-06-30"];
+var CEMBA_CAL_HOLIDAYS = ["2026-09-04", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-03-15", "2027-03-16", "2027-03-17", "2027-03-18", "2027-03-19"];
+var CEMBA_CAL_STATS = ["2026-09-07", "2026-10-12", "2027-02-15", "2027-03-26", "2027-03-29", "2027-05-24"];
+/* Weekly events: dow 0 = Sunday. pic ids are CEMBA_CAL_PICS below. */
+var CEMBA_CAL_WEEK = [
+ { dow: 1, text: "Natation · 17h", pic: "swim" },
+ { dow: 2, text: "Madame Robin Jack", pic: "teacher" },
+ { dow: 3, text: "Madame Robin Jack", pic: "teacher" },
+ { dow: 4, text: "Art", pic: "art" },
+ { dow: 5, text: "Pizza", pic: "pizza" },
+ { dow: 6, text: "Famille · popsicle", pic: "family" },
+ { dow: 0, text: "Famille · popsicle · petite sœur", pic: "sister" }
+];
+/* The 9 calendar pictures from the tablet kids launcher
+ * (kids-launcher/res/drawable/pic_*.png), copied to img/cal-pics/. */
+var CEMBA_CAL_PICS = [
+ { id: "swim", file: "img/cal-pics/pic_swim.png" },
+ { id: "teacher", file: "img/cal-pics/pic_teacher.png" },
+ { id: "art", file: "img/cal-pics/pic_art.png" },
+ { id: "pizza", file: "img/cal-pics/pic_pizza.png" },
+ { id: "family", file: "img/cal-pics/pic_family.png" },
+ { id: "sister", file: "img/cal-pics/pic_sister.png" },
+ { id: "holiday", file: "img/cal-pics/pic_holiday.png" },
+ { id: "cake", file: "img/cal-pics/pic_cake.png" },
+ { id: "school", file: "img/cal-pics/pic_school.png" }
 ];
 /* Football leagues for the Matches widget (Android Matches.java,
  * ESPN scoreboard slugs, same order). */

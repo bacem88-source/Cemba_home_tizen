@@ -21,7 +21,7 @@
 <div id="app">
   <header id="topbar">
     <div class="brand">CEMBA <span>HOME</span></div>
-    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.9</div>
+    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.10</div>
     <!-- Corner block (0.3.7, Android v1.1): weather icon + temp +
          Kitchener, divider, time + day/date — like his photo. Tap (OK)
          opens the full forecast. The big Weather card is gone. -->
@@ -39,19 +39,12 @@
        outside every .screen, so it stays visible on every screen.
        Wi-Fi and Settings sit on the RIGHT of the bar, after the tabs
        with a gap — like Android (Nov 13). Widget / app settings live under Settings only — no Manage
-       or Move pills on Home (Nov 30, Bacem's call). -->
+       or Move pills on Home (Nov 30, Bacem's call). The bar is BUILT by
+       js/app.js buildTabBar(): Family gets Home / Live TV / Top picks /
+       Games / Themes / Kids + Wi-Fi / Settings; Kids gets Home / Live
+       TV / Games / Themes / Calendar + one Grown-ups pill (PIN). -->
   <div id="tabbar-wrap">
-    <nav id="tabbar">
-      <div class="tab focusable selected" data-tab="home" data-row="-2" data-col="0" tabindex="0" data-i18n="tab_home">Home</div>
-      <div class="tab focusable" data-tab="livetv" data-row="-2" data-col="1" tabindex="0" data-i18n="tab_livetv">Live TV</div>
-      <div class="tab focusable" data-tab="picks" data-row="-2" data-col="2" tabindex="0" data-i18n="tab_picks">Top picks</div>
-      <div class="tab focusable" data-tab="games" data-row="-2" data-col="3" tabindex="0" data-i18n="tab_games">Games</div>
-      <div class="tab focusable" data-tab="themes" data-row="-2" data-col="4" tabindex="0" data-i18n="tab_themes">Themes</div>
-      <div id="tabbar-right">
-        <div class="tab focusable" id="pill-wifi" data-action="wifi" data-row="-2" data-col="5" tabindex="0"><span class="wifi-dot" id="wifi-dot"></span><span id="wifi-label">Wi-Fi</span></div>
-        <div class="tab focusable" id="pill-settings" data-action="settings" data-row="-2" data-col="6" tabindex="0" data-i18n="settings">Settings</div>
-      </div>
-    </nav>
+    <nav id="tabbar"></nav>
   </div>
 
   <!-- HOME — 0.3.6: Home ends after Your apps (Bacem: "it goes by tab
@@ -63,6 +56,7 @@
     <div class="home-head">
       <div>
         <h1 data-i18n="home_title">What do you want to watch?</h1>
+        <span id="kids-badge" class="kids-badge hidden"></span>
         <p class="sub" data-i18n="home_sub">Widgets &middot; Your apps &nbsp;—&nbsp; an app you open, not a home-screen replacement.</p>
       </div>
     </div>
@@ -131,6 +125,13 @@
       <p class="sub-dim" id="games-fallback"></p>
       <p class="sub-dim" id="games-direct-note"></p>
       <p class="sub-dim" id="games-back-hint"></p>
+    </div>
+    <!-- KIDS — the 3 web games (0.3.10, Bacem's call): PBS Kids Games,
+         Starfall, Duolingo ABC — opened in the TV browser. The 9
+         Android games cannot run on Tizen. -->
+    <div id="games-web" class="hidden">
+      <p class="sub" data-i18n="games_web_hint">These games open in the TV browser — how well the remote plays them there is untested.</p>
+      <div class="games-rows" id="games-web-rows"></div>
     </div>
     <div class="hint" data-i18n="games_hint">Up / Down to move &nbsp;&middot;&nbsp; OK to choose &nbsp;&middot;&nbsp; Back for home</div>
   </section>
@@ -235,6 +236,83 @@
     <p class="sub" id="movies-status">Loading top picks&hellip;</p>
     <div id="movies-list" class="mgr-rows"></div>
     <div class="hint" data-i18n="movies_hint">Up / Down to pick a title &nbsp;&middot;&nbsp; OK opens it in Tubi &nbsp;&middot;&nbsp; Back for home</div>
+  </section>
+
+  <!-- KIDS — PIN keypad (0.3.10). Rendered by js/app.js renderPin():
+       4 dots + 0-9 grid + Cancel / Clear. No default PIN: first entry
+       forces setup (enter twice). Wrong PIN → toast; 3 wrong tries →
+       30-second lockout. -->
+  <section id="screen-pin" class="screen hidden">
+    <h1 id="pin-title">Grown-ups PIN</h1>
+    <p class="sub" id="pin-enter">Enter the 4-digit PIN</p>
+    <div id="pin-dots" class="pin-dots"></div>
+    <div id="pin-grid" class="pin-grid"></div>
+    <div class="hint" data-i18n="pin_hint">Arrows to pick a number · OK to enter · Back to cancel</div>
+  </section>
+
+  <!-- KIDS — Grown-ups settings (0.3.10, PIN-gated): daily limit,
+       bedtime, kids apps, reset timer, PIN change / remove, leave Kids.
+       Rows rendered by js/app.js renderGrownups(). -->
+  <section id="screen-grownups" class="screen hidden">
+    <h1 data-i18n="grownups_title">Grown-ups</h1>
+    <p class="sub" data-i18n="grownups_sub">Kids settings — the PIN is asked.</p>
+    <div id="grownups-rows" class="settings-rows"></div>
+    <div class="note" id="grownups-note"></div>
+    <div class="hint" data-i18n="settings_hint">Up / Down to pick &nbsp;&middot;&nbsp; OK to open &nbsp;&middot;&nbsp; Back for home</div>
+  </section>
+
+  <!-- KIDS — Kids apps allowlist (0.3.10, PIN-gated via Grown-ups):
+       which apps Jannah sees on her Home. Rows rendered by
+       js/app.js renderMgrKidsApps(). -->
+  <section id="screen-kidsapps" class="screen hidden">
+    <h1 data-i18n="kidsapps_title">Kids apps</h1>
+    <p class="sub" data-i18n="kidsapps_sub">Only the apps switched on appear on Jannah's Home.</p>
+    <div id="kidsapps-rows" class="mgr-rows"></div>
+    <div class="hint" data-i18n="mgr_apps_hint">Up / Down to pick an app &nbsp;&middot;&nbsp; OK on ON / OFF to show or hide &nbsp;&middot;&nbsp; OK on &#9664; / &#9654; to move it &nbsp;&middot;&nbsp; Back for home</div>
+  </section>
+
+  <!-- KIDS — Time's up (0.3.10): full-screen block at daily-limit or
+       bedtime. Blocks Back and every tab; only Grown-ups → PIN →
+       exit Kids releases it. Rendered by js/app.js renderTimesUp(). -->
+  <section id="screen-timesup" class="screen hidden">
+    <div class="timesup-card">
+      <div class="timesup-big" id="timesup-big">Time's up!</div>
+      <div class="timesup-text" id="timesup-text"></div>
+      <div id="timesup-rows" class="settings-rows timesup-rows"></div>
+      <div class="hint" id="timesup-hint"></div>
+    </div>
+  </section>
+
+  <!-- KIDS — Calendar (0.3.10): month / week views + Today. L'Harmonie
+       PD days + holidays baked in; tap a day (grown-ups PIN) to edit
+       its text / picture. Rendered by js/app.js renderCalendar(). -->
+  <section id="screen-calendar" class="screen hidden">
+    <h1 data-i18n="cal_title">Calendar</h1>
+    <div id="cal-switch" class="cal-switch"></div>
+    <div id="cal-grid" class="cal-grid"></div>
+    <div class="hint" data-i18n="cal_hint">Arrows to move · OK on a day to edit (grown-ups PIN) · Back for home</div>
+  </section>
+
+  <!-- KIDS — Calendar day editor (0.3.10, PIN-gated): edit the day's
+       text, pick one of the 9 pictures, or clear the event. Rendered
+       by js/app.js renderCalEdit(). -->
+  <section id="screen-caledit" class="screen hidden">
+    <h1 id="caledit-title">Edit day</h1>
+    <p class="sub" id="caledit-current"></p>
+    <div id="caledit-rows" class="settings-rows"></div>
+    <div id="caledit-pics" class="photo-grid"></div>
+    <div class="hint" data-i18n="cal_edit_hint">OK on a picture to choose it · Back for the calendar</div>
+  </section>
+
+  <!-- KIDS — Birthday popup (0.3.10): Dec 29, once that day, the first
+       time Home comes up. Rendered by js/app.js renderBirthday(). -->
+  <section id="screen-birthday" class="screen hidden">
+    <div class="bday-card">
+      <img id="bday-cake" class="bday-cake" src="img/cal-pics/pic_cake.png" alt="">
+      <div class="bday-big" data-i18n="bday_title">Happy birthday, Jannah!</div>
+      <div class="bday-sub" data-i18n="bday_sub">Have a wonderful day!</div>
+      <div id="bday-rows" class="settings-rows bday-rows"></div>
+    </div>
   </section>
 
   <!-- PLAYER -->
