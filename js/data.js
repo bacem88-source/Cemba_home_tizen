@@ -5812,13 +5812,15 @@ var CEMBA_THEMES = [
  * the header corner block now, like Android v1.1; an old saved order
  * that still lists "weather" is skipped because there is no def for
  * it any more. Matches today + Top movies & series are new, from
- * Android v1.1 code 200. toppicks is FAMILY-ONLY: Tubi trending is
+ * Android v1.1 code 200. The Clock card was removed in 0.3.8 — the
+ * time is already in the header corner block; an old saved order
+ * that still lists "clock" is skipped (no def for it any more).
+ * toppicks is FAMILY-ONLY: Tubi trending is
  * not kids-filtered, so when the Kids profile lands it gets Matches
  * but NOT toppicks — mirror the Android rule, do not add it to a
  * Kids order. */
 var CEMBA_WIDGET_DEFS = [
  { key: "sun", name: "Sun", sub: "Sunrise & sunset · Kitchener" },
- { key: "clock", name: "Clock", sub: "Time & date" },
  { key: "nowplaying", name: "Now Playing", sub: "What is playing now" },
  { key: "matches", name: "Matches today", sub: "Today's football · ESPN" },
  { key: "toppicks", name: "Top movies & series", sub: "Trending · Tubi" }

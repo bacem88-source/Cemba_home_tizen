@@ -1,4 +1,4 @@
-/* Cemba Home — Tizen prototype 0.3.7 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets):
+/* Cemba Home — Tizen prototype 0.3.8 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home):
  * package CembaHM001 / id CembaHM001.CembaHome — the reverse-DNS ID was
  * invalid for .wgt; the minimal test .wgt with the same package installed
  * on the UN43NU6900. See config.xml.)
@@ -173,17 +173,29 @@
    * latest versionCode / versionName, a .wgt download URL and notes.
    * The app checks it once a day (and on demand from Settings >
    * Check for updates). If a newer version exists it shows a banner
-   * on Home and the Settings row says so — it NEVER installs anything
-   * by itself: a sideloaded Tizen .wgt cannot install its own update,
-   * so Bacem installs the new .wgt with Apps2Samsung, like now.
+   * on Home and the Settings row says so — and tapping the row (or
+   * the banner) opens the Update screen with the version, what's
+   * new, the Apps2Samsung steps and a button to the GitHub release
+   * page. It NEVER installs anything by itself — and it CANNOT:
+   * the only install API, tizen.package.install(), needs the
+   * platform-level privilege
+   * http://tizen.org/privilege/packagemanager.install (Samsung
+   * Package API, since 2.1), and Tizen grants platform privileges
+   * only to platform-signed apps (the device vendor itself). This
+   * app is Partner-signed by Apps2Samsung, so the TV would refuse
+   * the call with SecurityError — and the privilege must NOT be
+   * added to config.xml, or the .wgt would fail to install at all.
+   * install() also takes a local file URI, not a URL, so even the
+   * download would need a separate step first. So the Update
+   * screen says the limit plainly instead of faking an install.
    * A failed check says nothing on its own (auto) and "Could not
    * check for updates" only on a manual check. A version is never
    * invented: if version.json is missing or malformed, nothing
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 8; /* 0.3.6 was 7, 0.3.7 is 8 — bump on every release */
-  var APP_VERSION_NAME = "0.3.7";
+  var APP_VERSION_CODE = 9; /* 0.3.7 was 8, 0.3.8 is 9 — bump on every release */
+  var APP_VERSION_NAME = "0.3.8";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -218,12 +230,24 @@
         store("update_known", JSON.stringify(state.update));
         showUpdateBanner();
         toast(t("update_available", { name: state.update.name }), 6000);
-        if (state.screen === "settings") { renderSettings(); refocusUpdateRow(); }
+        /* A manual check that finds an update opens the Update
+         * screen at once — that is the "start" Bacem asked for:
+         * the version, what's new, the install steps and the
+         * release-page button. An automatic (daily) check only
+         * shows the banner and the toast, it never yanks him to
+         * a screen. */
+        if (manual) { showScreen("update"); }
+        else if (state.screen === "settings") { renderSettings(); refocusUpdateRow(); }
+        else if (state.screen === "update") { renderUpdate(); }
       } else {
         state.update = null;
         try { localStorage.removeItem("cemba_update_known"); } catch (e) {}
         hideUpdateBanner();
-        if (manual) { toast(t("update_uptodate", { ver: APP_VERSION_NAME })); if (state.screen === "settings") { renderSettings(); refocusUpdateRow(); } }
+        if (manual) {
+          toast(t("update_uptodate", { ver: APP_VERSION_NAME }));
+          if (state.screen === "update") { showScreen("settings"); }
+          else if (state.screen === "settings") { renderSettings(); refocusUpdateRow(); }
+        }
       }
     };
     xhr.ontimeout = function () { if (manual) toast(t("update_fail")); };
@@ -242,6 +266,51 @@
   function updateRowSub() {
     if (state.update) return t("set_update_avail", { name: state.update.name });
     return t("set_update_sub", { ver: APP_VERSION_NAME });
+  }
+  function releasePageUrl() {
+    /* GitHub release page for the update in state.update, derived
+     * from the .wgt download URL in version.json:
+     *   .../releases/download/v0.3.8/CembaHome-Tizen-0.3.8.wgt
+     * → .../releases/tag/v0.3.8
+     * No URL is invented: if the wgtUrl is missing or has an
+     * unexpected shape, return "". */
+    if (!state.update || !state.update.url) return "";
+    var u = String(state.update.url), marker = "/releases/download/", i = u.indexOf(marker);
+    if (i < 0) return "";
+    var tag = u.substring(i + marker.length).split("/")[0];
+    return tag ? u.substring(0, i) + "/releases/tag/" + tag : "";
+  }
+  function openReleasePage() {
+    /* Opens the release page in the TV browser (window.open — the
+     * same fallback openYouTube uses). The browser cannot install
+     * a .wgt either; the page is for seeing the new version and
+     * its file. In the desktop preview this opens a new tab. */
+    var url = releasePageUrl();
+    if (!url) { toast(t("upd_open_fail")); return; }
+    toast(t("upd_opening"));
+    try { window.open(url, "_blank"); } catch (e) { toast(t("upd_open_fail")); }
+  }
+  function renderUpdate() {
+    /* Update screen: version + what's new + the plain "the TV
+     * cannot install its own update" line + the Apps2Samsung
+     * steps, then two actions. Only reached when state.update
+     * exists (runAction / checkForUpdates guard it); if it ever
+     * doesn't, fall back to Settings instead of an empty screen. */
+    var wrap = $("update-status"), rows = $("update-rows"), u = state.update;
+    if (!u) { showScreen("settings"); return; }
+    wrap.innerHTML = "";
+    var card = el("div", "upd-card");
+    card.appendChild(el("div", "upd-big", t("update_available", { name: u.name })));
+    card.appendChild(el("div", "upd-line", t("upd_have", { ver: APP_VERSION_NAME })));
+    if (u.notes) card.appendChild(el("div", "upd-line", u.notes));
+    card.appendChild(el("div", "upd-line", t("upd_cannot")));
+    card.appendChild(el("div", "upd-line upd-steps", t("upd_steps")));
+    card.appendChild(el("div", "upd-line", t("upd_step1")));
+    card.appendChild(el("div", "upd-line", t("upd_step2", { name: u.name })));
+    wrap.appendChild(card);
+    rows.innerHTML = "";
+    rows.appendChild(settingsRow(t("upd_open"), t("upd_open_sub"), "update:open-release", 0));
+    rows.appendChild(settingsRow(t("upd_recheck"), t("upd_recheck_sub"), "update:recheck", 1));
   }
 
   /* ---------- Home background photo (Photos picker, 0.3) ----------
@@ -434,7 +503,7 @@
 
   /* ---------- screens ---------- */
   function showScreen(name) {
-    var names = ["home", "livetv", "picks", "games", "themes", "player", "widgets", "apps", "settings", "wifi", "readme", "photos", "forecast", "matches", "movies"], i;
+    var names = ["home", "livetv", "picks", "games", "themes", "player", "widgets", "apps", "settings", "wifi", "readme", "photos", "forecast", "matches", "movies", "update"], i;
     /* A stale deep link (a screen that no longer exists) must land on
      * Home, not throw on a missing section. */
     if (names.indexOf(name) < 0) name = "home";
@@ -445,7 +514,7 @@
      * tab, and so on. Managers, Settings and Wi-Fi keep the tab that
      * was active when they opened; the Wi-Fi / Settings pill itself
      * fills with the theme accent while its screen is open. */
-    var tabForScreen = { home: "home", livetv: "livetv", picks: "picks", games: "games", themes: "themes", widgets: "home", apps: "home", settings: state.activeTab, wifi: state.activeTab, readme: state.activeTab, photos: state.activeTab, forecast: state.activeTab, matches: state.activeTab, movies: state.activeTab, player: state.activeTab };
+    var tabForScreen = { home: "home", livetv: "livetv", picks: "picks", games: "games", themes: "themes", widgets: "home", apps: "home", settings: state.activeTab, wifi: state.activeTab, readme: state.activeTab, photos: state.activeTab, forecast: state.activeTab, matches: state.activeTab, movies: state.activeTab, player: state.activeTab, update: state.activeTab };
     setActiveTab(tabForScreen[name] || "home");
     var wp = $("pill-wifi"); if (wp) wp.classList.toggle("selected", name === "wifi");
     var sp = $("pill-settings"); if (sp) sp.classList.toggle("selected", name === "settings");
@@ -463,6 +532,7 @@
     if (name === "forecast") renderForecast();
     if (name === "matches") renderMatches();
     if (name === "movies") renderMovies();
+    if (name === "update") renderUpdate();
     if (name === "livetv") {
       /* Focus the category actually shown, not the first row. */
       var catNodes = $("cat-list").querySelectorAll(".focusable");
@@ -1112,7 +1182,9 @@
     if (action === "settings:apps") { showScreen("apps"); return; }
     if (action === "settings:readme") { showScreen("readme"); return; }
     if (action === "settings:photos") { showScreen("photos"); return; }
-    if (action === "settings:update") { checkForUpdates(true); return; }
+    if (action === "settings:update") { if (state.update) showScreen("update"); else checkForUpdates(true); return; }
+    if (action === "update:open-release") { openReleasePage(); return; }
+    if (action === "update:recheck") { checkForUpdates(true); return; }
     if (action === "photos:choose") { var pf = $("photo-file"); if (pf) pf.click(); return; }
     if (action === "photos:clear") {
       clearBg(); renderPhotos();
@@ -1143,12 +1215,35 @@
       var ap = action.split(":"), aname = ap[1] === "move" ? ap[3] : ap[2], aprefs = appPrefs();
       var afocus = focused(), ar = afocus ? afocus.getAttribute("data-row") : "0", ac = afocus ? afocus.getAttribute("data-col") : "0";
       if (ap[1] === "move") { aprefs.order = moveInOrder(aprefs.order.slice(), aname, parseInt(ap[2], 10)); saveJson("cemba_apps", aprefs); renderMgrApps(); }
-      else if (ap[1] === "toggle") { aprefs.items[aname] = aprefs.items[aname] || { on: true }; aprefs.items[aname].on = !aprefs.items[aname].on; saveJson("cemba_apps", aprefs); renderMgrApps(); }
+      else if (ap[1] === "toggle") {
+        /* Toggling in the chooser is an explicit choice: the 0.3.8
+         * migration must never switch it back off again. */
+        if (!aprefs.explicit) aprefs.explicit = {};
+        aprefs.explicit[aname] = true;
+        aprefs.items[aname] = aprefs.items[aname] || { on: true }; aprefs.items[aname].on = !aprefs.items[aname].on; saveJson("cemba_apps", aprefs); renderMgrApps();
+      }
+      else if (ap[1] === "add-tv") {
+        /* Add an app the TV reported (chooser "On this TV" section):
+         * the real TV id/name, not a placeholder. This is how
+         * TizenTube shows up even under its TV name "TizenTube Old". */
+        var tv = null, ti2;
+        if (state.tvApps) for (ti2 = 0; ti2 < state.tvApps.length; ti2++) if (state.tvApps[ti2].name === aname) tv = state.tvApps[ti2];
+        if (tv) {
+          if (!aprefs.explicit) aprefs.explicit = {};
+          aprefs.explicit[tv.name] = true;
+          if (aprefs.order.indexOf(tv.name) < 0) aprefs.order.push(tv.name);
+          aprefs.items[tv.name] = { on: true };
+          saveJson("cemba_apps", aprefs); renderMgrApps();
+          toast(t("app_added", { name: tv.name }));
+        }
+      }
       else if (ap[1] === "add") {
         var cand = null, ci2;
         for (ci2 = 0; ci2 < CEMBA_ADDABLE_APPS.length; ci2++) if (CEMBA_ADDABLE_APPS[ci2].name === aname) cand = CEMBA_ADDABLE_APPS[ci2];
         if (cand) {
           if (!aprefs.custom) aprefs.custom = {};
+          if (!aprefs.explicit) aprefs.explicit = {};
+          aprefs.explicit[cand.name] = true;
           aprefs.custom[cand.name] = { name: cand.name, id: cand.id, alt: cand.alt || null, init: cand.init, color: cand.color, verified: false, custom: true };
           if (aprefs.order.indexOf(cand.name) < 0) aprefs.order.push(cand.name);
           aprefs.items[cand.name] = { on: true };
@@ -1167,6 +1262,8 @@
         cid = cid.replace(/^\s+|\s+$/g, "");
         if (!cid) { toast(t("app_custom_noid")); return; }
         if (!aprefs.custom) aprefs.custom = {};
+        if (!aprefs.explicit) aprefs.explicit = {};
+        aprefs.explicit[cname] = true;
         aprefs.custom[cname] = { name: cname, id: cid, alt: null, init: cname.substring(0, 2).toUpperCase(), color: "#1565C0", verified: false, custom: true };
         if (aprefs.order.indexOf(cname) < 0) aprefs.order.push(cname);
         aprefs.items[cname] = { on: true };
@@ -1178,6 +1275,7 @@
           delete aprefs.custom[aname];
           aprefs.order = aprefs.order.filter(function (n) { return n !== aname; });
           delete aprefs.items[aname];
+          if (aprefs.explicit) delete aprefs.explicit[aname];
           saveJson("cemba_apps", aprefs); renderMgrApps();
           toast(t("app_removed", { name: aname }));
         }
@@ -1226,11 +1324,13 @@
   function widgetDef(key) { var i; for (i = 0; i < CEMBA_WIDGET_DEFS.length; i++) if (CEMBA_WIDGET_DEFS[i].key === key) return CEMBA_WIDGET_DEFS[i]; return null; }
   function widgetPrefs() {
     var p = loadJson("cemba_widgets", null);
-    /* 0.3.7 default order: Sun, Clock, Now Playing, Matches today, Top
+    /* 0.3.8 default order: Sun, Now Playing, Matches today, Top
      * movies & series. Weather is NOT here any more — it lives in the
-     * header corner block; an old saved order that still lists it is
-     * skipped in renderWidgetsRow (no widget def for "weather"). */
-    if (!p || !p.order || !p.items) return { order: ["sun", "clock", "nowplaying", "matches", "toppicks"], items: { sun: { on: true, size: 1 }, clock: { on: true, size: 0 }, nowplaying: { on: true, size: 1 }, matches: { on: true, size: 1 }, toppicks: { on: true, size: 1 } } };
+     * header corner block; Clock was removed in 0.3.8 for the same
+     * reason (the time is in the corner block too). An old saved
+     * order that still lists "weather" or "clock" is skipped in
+     * renderWidgetsRow (no widget def for either any more). */
+    if (!p || !p.order || !p.items) return { order: ["sun", "nowplaying", "matches", "toppicks"], items: { sun: { on: true, size: 1 }, nowplaying: { on: true, size: 1 }, matches: { on: true, size: 1 }, toppicks: { on: true, size: 1 } } };
     return p;
   }
   /* True when a widget is in the saved order and switched on — boot
@@ -1242,9 +1342,31 @@
   }
   function appPrefs() {
     var p = loadJson("cemba_apps", null), names = [], items = {}, i;
-    if (p && p.order && p.items) { if (!p.custom) p.custom = {}; return p; }
+    if (p && p.order && p.items) {
+      if (!p.custom) p.custom = {};
+      if (!p.explicit) p.explicit = {};
+      /* 0.3.8 migration (Bacem: "let me only see actual apps I need
+       * there"): 0.3.6/0.3.7 auto-added EVERY app the TV reported to
+       * the row, switched on — including system/test apps (Network
+       * status, RM service, AVControl, Add_Channels, AgingApp, App)
+       * that he never asked for. A saved name that is not a known
+       * brand, not one of his custom apps, and not something he
+       * explicitly turned on in the chooser is switched OFF here, so
+       * the row shows only real apps. It stays in the order (visible
+       * in the chooser as OFF) so he can turn it back on any time. */
+      var changed = false;
+      for (i = 0; i < p.order.length; i++) {
+        var nm = p.order[i];
+        if (p.custom && p.custom[nm]) continue;
+        if (p.explicit[nm]) continue;
+        if (brandForApp(nm, null)) continue;
+        if (p.items[nm] && p.items[nm].on) { p.items[nm].on = false; changed = true; }
+      }
+      if (changed) saveJson("cemba_apps", p);
+      return p;
+    }
     for (i = 0; i < CEMBA_TIZEN_APPS.length; i++) { names.push(CEMBA_TIZEN_APPS[i].name); items[CEMBA_TIZEN_APPS[i].name] = { on: true }; }
-    return { order: names, items: items, custom: {} };
+    return { order: names, items: items, custom: {}, explicit: {} };
   }
   /* All apps the row/manager can show: the TV's runtime list (when the
    * privilege existed) or the curated fallback, PLUS the user's own
@@ -1661,11 +1783,6 @@
         card.appendChild(el("div", "w-line", t("sun_dash")));
         card.appendChild(el("div", "w-small-line", t("sun_loads")));
       }
-    } else if (def.key === "clock") {
-      var d = new Date(), h = d.getHours(), m = d.getMinutes();
-      card.appendChild(el("div", "w-big w-clock-time", (h < 10 ? "0" + h : h) + ":" + (m < 10 ? "0" + m : m)));
-      card.appendChild(el("div", "w-line w-clock-date", fmtDate(d)));
-      card.appendChild(el("div", "w-small-line", t("kitchener_time")));
     } else if (def.key === "nowplaying") {
       if (state.current) {
         card.appendChild(el("div", "w-big", "♪"));
@@ -1702,10 +1819,10 @@
       a = byName[prefs.order[i]];
       if (a && prefs.items[a.name] && prefs.items[a.name].on) out.push(a);
     }
-    for (i = 0; i < src.length; i++) {
-      a = src[i];
-      if (prefs.order.indexOf(a.name) < 0 && (!prefs.items[a.name] || prefs.items[a.name].on)) out.push(a);
-    }
+    /* 0.3.8: nothing is appended just for being on the TV any more.
+     * An app that is not in the saved order is hidden until Bacem
+     * adds it in the chooser (Settings → Apps) — that is how the
+     * system apps stay out of the row. */
     return out;
   }
   /* Brand entry for a TV-discovered app (0.3.7 fix): the TV reports
@@ -1758,8 +1875,19 @@
         }
         apps.sort(function (x, y) { return x.name < y.name ? -1 : x.name > y.name ? 1 : 0; });
         state.tvApps = apps;
+        /* 0.3.8: only KNOWN BRAND apps are auto-added to the row.
+         * A system/test app the TV reports (Network status, RM
+         * service, AVControl, Add_Channels, AgingApp, App, ...) is
+         * NOT added — it only appears in the chooser (Settings →
+         * Apps → "On this TV") so Bacem can add it himself if he
+         * ever wants it. Legacy auto-adds already in the order were
+         * switched off by the appPrefs() migration above. */
         var prefs = appPrefs(), changed = false, j;
-        for (j = 0; j < apps.length; j++) if (prefs.order.indexOf(apps[j].name) < 0) { prefs.order.push(apps[j].name); prefs.items[apps[j].name] = { on: true }; changed = true; }
+        for (j = 0; j < apps.length; j++) {
+          if (prefs.order.indexOf(apps[j].name) < 0 && brandForApp(apps[j].name, apps[j].id)) {
+            prefs.order.push(apps[j].name); prefs.items[apps[j].name] = { on: true }; changed = true;
+          }
+        }
         if (changed) saveJson("cemba_apps", prefs);
         if (state.screen === "home") renderHome();
       }, function () { /* keep the curated fallback */ });
@@ -1825,6 +1953,30 @@
       if (prefs.custom && prefs.custom[a.name]) row.appendChild(mgrButton("✕", "mgra:remove:" + a.name, ri, 3));
       wrap.appendChild(row);
     }
+    /* 0.3.8 chooser — "On this TV": every app the TV itself reports
+     * that is NOT in the row yet, each with an Add button. This is
+     * where TizenTube shows up even under its TV name ("TizenTube
+     * Old") and where a system app can be added back if he ever
+     * wants one — nothing is added to Home from here without his
+     * tap. Brand apps already get their real tile via brandForApp. */
+    if (state.tvApps) {
+      var onTv = [], ti, tn;
+      for (ti = 0; ti < state.tvApps.length; ti++) if (prefs.order.indexOf(state.tvApps[ti].name) < 0) onTv.push(state.tvApps[ti]);
+      if (onTv.length) {
+        wrap.appendChild(el("div", "mgr-add-title", t("apps_on_tv_title")));
+        wrap.appendChild(el("div", "sub-dim", t("apps_on_tv_hint")));
+        for (ti = 0; ti < onTv.length; ti++) {
+          tn = onTv[ti]; ri++;
+          row = el("div", "mgr-row");
+          name = el("div", "mgr-name");
+          name.appendChild(el("div", "mgr-title", tn.name));
+          name.appendChild(el("div", "mgr-sub", tn.id ? t("app_verified") : t("app_runtime")));
+          row.appendChild(name);
+          row.appendChild(mgrButton(t("add_label"), "mgra:add-tv:" + tn.name, ri, 0, true));
+          wrap.appendChild(row);
+        }
+      }
+    }
     /* Add an app — like Android Cemba Home, where he adds the apps he
      * wants and organises them. Two ways: pick a common Samsung TV app
      * (IDs from the published homebridge list, marked unverified — IDs
@@ -1838,6 +1990,13 @@
     for (ci = 0; ci < cands.length; ci++) {
       cand = cands[ci];
       if (prefs.order.indexOf(cand.name) >= 0) continue;
+      /* The TV already reports this one (same app, TV name) in the
+       * "On this TV" section above — do not list it twice. */
+      if (state.tvApps) {
+        var dup = false, di;
+        for (di = 0; di < state.tvApps.length; di++) if (normAppName(state.tvApps[di].name) === normAppName(cand.name)) { dup = true; break; }
+        if (dup) continue;
+      }
       ri++;
       row = el("div", "mgr-row");
       name = el("div", "mgr-name");
@@ -1954,20 +2113,42 @@
     var card = holdCard, held = Date.now() - holdStart;
     holdCard = null; holdStart = 0;
     if (card.classList) card.classList.remove("holding");
-    if (held >= 700) runAction("settings:apps", card);
+    if (held >= 700) {
+      /* Long hold opens the chooser focused on THIS app's row, so
+       * organising starts where his finger already is. */
+      var aname = null;
+      try { aname = JSON.parse(card.getAttribute("data-app")).name; } catch (err) {}
+      runAction("settings:apps", card);
+      if (aname) focusMgrApp(aname);
+    }
     else activate(card);
+  }
+  function focusMgrApp(aname) {
+    /* Find the chooser row for an app by its title and focus its
+     * first button (the ◀ move button). Falls back to the screen's
+     * first focusable when the app is not listed. */
+    var rows = document.querySelectorAll("#mgr-apps-rows .mgr-row"), i, j, title, btns;
+    for (i = 0; i < rows.length; i++) {
+      title = rows[i].querySelector(".mgr-title");
+      if (title && title.textContent === aname) {
+        btns = rows[i].querySelectorAll(".mgr-btn");
+        if (btns.length) { setFocus(btns[0]); return; }
+      }
+    }
+    var first = document.querySelector("#mgr-apps-rows .mgr-btn");
+    if (first) setFocus(first);
   }
 
   /* ---------- boot ---------- */
   function tickClock() {
+    /* 0.3.8: the Clock widget card is gone — the time lives in the
+     * header corner block (#clock + #corner-date) only. */
     var d = new Date(), h = d.getHours(), m = d.getMinutes();
     var t = (h < 10 ? "0" + h : h) + ":" + (m < 10 ? "0" + m : m);
     var clock = $("clock");
     if (clock) clock.textContent = t;
     var cd = $("corner-date");
     if (cd) cd.textContent = fmtDate(d);
-    var nodes = document.querySelectorAll(".w-clock-time"), i;
-    for (i = 0; i < nodes.length; i++) nodes[i].textContent = t;
   }
   function boot() {
     tickClock(); setInterval(tickClock, 30000);
@@ -2015,12 +2196,12 @@
     /* Corner block: tap (mouse) opens the forecast, like OK does. */
     var corner = $("corner");
     if (corner) corner.addEventListener("click", function () { showScreen("forecast"); });
-    /* Update banner: tapping it opens Settings, where the
-     * Check-for-updates row explains how to install the new .wgt
-     * with Apps2Samsung. (The banner is not a D-pad focusable — the
-     * Settings row is the remote route to the same check.) */
+    /* Update banner: tapping it opens the Update screen when a
+     * newer version is known, else Settings. (The banner is not a
+     * D-pad focusable — the Settings row is the remote route to
+     * the same screen.) */
     var ub = $("update-banner");
-    if (ub) ub.addEventListener("click", function () { showScreen("settings"); });
+    if (ub) ub.addEventListener("click", function () { if (state.update) showScreen("update"); else showScreen("settings"); });
     /* Remembered update from a previous launch (see checkForUpdates):
      * show the banner again until a check says up to date. */
     try {

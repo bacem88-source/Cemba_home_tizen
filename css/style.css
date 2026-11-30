@@ -336,6 +336,16 @@ body.playing #topbar, body.playing #tabbar-wrap { display: none !important; }
 .wifi-status-card .wifi-big { font-size: 40px; font-weight: bold; }
 .wifi-status-card .wifi-sub { font-size: 24px; color: #AFB4C8; margin-top: 6px; line-height: 1.45; }
 
+/* ---- Update screen (Settings → Check for updates, when a newer
+ * version is available). Same card shape as the Wi-Fi status card. */
+.upd-card {
+  background: #1A1F3E; border: 2px solid #2A3054; border-radius: 18px;
+  padding: 30px 34px; margin-bottom: 28px; width: 1200px;
+}
+.upd-card .upd-big { font-size: 40px; font-weight: bold; }
+.upd-card .upd-line { font-size: 24px; color: #AFB4C8; margin-top: 10px; line-height: 1.5; }
+.upd-card .upd-steps { color: #fff; font-weight: bold; margin-top: 24px; }
+
 /* ---- Managers (Widgets / Apps) ---- */
 .mgr-add-title { font-size: 30px; font-weight: bold; margin: 34px 0 8px; }
 .mgr-rows { width: 1500px; }

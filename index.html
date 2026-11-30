@@ -21,7 +21,7 @@
 <div id="app">
   <header id="topbar">
     <div class="brand">CEMBA <span>HOME</span></div>
-    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.7</div>
+    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.8</div>
     <!-- Corner block (0.3.7, Android v1.1): weather icon + temp +
          Kitchener, divider, time + day/date — like his photo. Tap (OK)
          opens the full forecast. The big Weather card is gone. -->
@@ -193,6 +193,18 @@
     <div id="wifi-rows" class="settings-rows"></div>
     <div class="hint" data-i18n="wifi_hint">Up / Down to pick &nbsp;&middot;&nbsp; OK to open &nbsp;&middot;&nbsp; Back for home</div>
     <div class="note" data-i18n="wifi_manual">On the TV remote you can also open it by hand: Settings &rarr; General &rarr; Network.</div>
+  </section>
+
+  <!-- UPDATE — opened from Settings → Check for updates when a newer
+       version is available (or by tapping the gold banner on Home).
+       The TV cannot install its own update, so this screen says so
+       plainly and gives the Apps2Samsung steps + a button to the
+       GitHub release page. Rendered by js/app.js renderUpdate(). -->
+  <section id="screen-update" class="screen hidden">
+    <h1 data-i18n="upd_title">Update available</h1>
+    <div id="update-status"></div>
+    <div id="update-rows" class="settings-rows"></div>
+    <div class="hint" data-i18n="upd_hint">Up / Down to pick · OK to open · Back for home</div>
   </section>
 
   <!-- FORECAST — opened by tapping the header corner block. Now,
