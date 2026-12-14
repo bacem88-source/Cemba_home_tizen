@@ -1,4 +1,4 @@
-/* Cemba Home — Tizen prototype 0.3.14 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home; 0.3.9: Plex/Stremio/Tubi tiles, TizenTube-old matching fix; 0.3.10: Kids profile (PIN, timer + bedtime, calendar, 3 web games), Home-tab fix (OK always lands on Home), brand prefix matching (TizenTube-old v2.5.0, Morph Launcher) + auto-add/migration gated on a real tile; 0.3.11: Kids stays, theme + channel logos shrunk; 0.3.12: slim build — 22 theme photos + 6 bundled bg photos removed (only the 4 kids theme photos kept), photo-less themes fall back to their gradient; 0.3.13: ultra-slim build — all 125 channel logos removed, channels show coloured initials only (the TV needs ~2-3x the file size free at install time, so the file had to shrink to ~0.68 MB); 0.3.14: Ponytail cleanup — images recompressed (palette icon/logos, smaller kids/stadium photos) + dead bundled-photo code removed, behaviour identical):
+/* Cemba Home — Tizen 0.4.0 (UI upgrade mirroring Android 244: new Home with Now Playing + banners, grouped Live TV with Favorites, Radio tab with Quran, grouped Themes, Watching with Top picks + grouped News; Kids unchanged). Was 0.3.14 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home; 0.3.9: Plex/Stremio/Tubi tiles, TizenTube-old matching fix; 0.3.10: Kids profile (PIN, timer + bedtime, calendar, 3 web games), Home-tab fix (OK always lands on Home), brand prefix matching (TizenTube-old v2.5.0, Morph Launcher) + auto-add/migration gated on a real tile; 0.3.11: Kids stays, theme + channel logos shrunk; 0.3.12: slim build — 22 theme photos + 6 bundled bg photos removed (only the 4 kids theme photos kept), photo-less themes fall back to their gradient; 0.3.13: ultra-slim build — all 125 channel logos removed, channels show coloured initials only (the TV needs ~2-3x the file size free at install time, so the file had to shrink to ~0.68 MB); 0.3.14: Ponytail cleanup — images recompressed (palette icon/logos, smaller kids/stadium photos) + dead bundled-photo code removed, behaviour identical):
  * package CembaHM001 / id CembaHM001.CembaHome — the reverse-DNS ID was
  * invalid for .wgt; the minimal test .wgt with the same package installed
  * on the UN43NU6900. See config.xml.)
@@ -33,7 +33,7 @@
    * build's real id is read in Apps2Samsung. */
   var TIZENTUBE_APP_ID = null;
 
-  var state = { screen: "home", cat: 0, search: null, current: null, triedAlt: false, backArm: false, activeTab: "home", update: null, kids: false, pin: null, pinAttempts: 0, cal: null, calDay: null, timesupReason: null };
+  var state = { screen: "home", cat: 0, liveCat: "all", liveExpanded: {}, radioCat: 0, playerReturn: "livetv", radioList: null, radioIndex: -1, radioPaused: false, playFrom: "Radio", npChooser: false, news: null, altIndex: 0, search: null, current: null, triedAlt: false, backArm: false, activeTab: "home", update: null, kids: false, pin: null, pinAttempts: 0, cal: null, calDay: null, timesupReason: null };
   /* Top tabs — like Android Cemba Home's nav pills. A tab OPENS its
    * section FULL (Home = the scrolling home page, Live TV = the full
    * guide, Top picks / Games / Themes = their full screens). This
@@ -42,7 +42,9 @@
    * Home rows open the same full screens. */
   var TABS = [
     { key: "home", row: "widgets" }, { key: "livetv", row: "livetv" },
-    { key: "picks", row: "picks" }, { key: "games", row: "games" }, { key: "themes", row: "themes" },
+    { key: "radio", row: "radio" }, { key: "watching", row: "watching" },
+    { key: "games", row: "games" }, { key: "themes", row: "themes" },
+    { key: "apps", row: "apps" },
     { key: "kids", row: "kids" }, { key: "calendar", row: "calendar" }
   ];
   function tabForKey(key) { var i; for (i = 0; i < TABS.length; i++) if (TABS[i].key === key) return TABS[i]; return TABS[0]; }
@@ -72,11 +74,12 @@
     bar.innerHTML = "";
     var tabs = state.kids
       ? [{ key: "home", i18n: "tab_home" }, { key: "livetv", i18n: "tab_livetv" }, { key: "games", i18n: "tab_games" }, { key: "themes", i18n: "tab_themes" }, { key: "calendar", i18n: "tab_calendar" }]
-      : [{ key: "home", i18n: "tab_home" }, { key: "livetv", i18n: "tab_livetv" }, { key: "picks", i18n: "tab_picks" }, { key: "games", i18n: "tab_games" }, { key: "themes", i18n: "tab_themes" }, { key: "kids", i18n: "tab_kids" }];
+      : [{ key: "home", i18n: "tab_home" }, { key: "livetv", i18n: "tab_livetv" }, { key: "radio", i18n: "tab_radio" }, { key: "watching", i18n: "tab_watching" }, { key: "games", i18n: "tab_games" }, { key: "themes", i18n: "tab_theme" }, { key: "apps", i18n: "tab_apps" }, { key: "kids", i18n: "tab_kids" }];
     for (i = 0; i < tabs.length; i++) {
       var tab = el("div", "tab focusable" + (state.activeTab === tabs[i].key ? " selected" : ""));
       tab.setAttribute("data-tab", tabs[i].key); tab.setAttribute("data-row", "-2"); tab.setAttribute("data-col", String(col++));
       tab.setAttribute("data-i18n", tabs[i].i18n); tab.textContent = t(tabs[i].i18n);
+      if (tabs[i].key === "livetv") { var ld = el("span", "livedot"); tab.insertBefore(ld, tab.firstChild); }
       tab.addEventListener("click", function () {
         var k = this.getAttribute("data-tab");
         if (k === "kids") enterKids();
@@ -168,6 +171,8 @@
     var nodes = document.querySelectorAll("[data-i18n]"), i;
     for (i = 0; i < nodes.length; i++) nodes[i].textContent = t(nodes[i].getAttribute("data-i18n"));
     var wl = $("wifi-label"); if (wl) wl.textContent = t("wifi");
+    var lt = tabEl("livetv"); if (lt && !lt.querySelector(".livedot")) lt.insertBefore(el("span", "livedot"), lt.firstChild);
+    updateGreeting();
     if (state.update) showUpdateBanner(); /* re-translate the banner with the new language */
   }
   function setLang(code, silent) {
@@ -182,6 +187,14 @@
   function cycleLang() {
     var order = ["en", "fr", "ar"], i = order.indexOf(langCode());
     setLang(order[(i + 1) % order.length]);
+  }
+  function updateGreeting() {
+    var g = $("greet"); if (!g) return;
+    var h = new Date().getHours(), base;
+    if (state.kids) base = t("greet_kids");
+    else base = t(h < 12 ? "greet_morning" : h < 18 ? "greet_afternoon" : "greet_evening");
+    if (!state.kids && widgetOn("sun") && state.wx) base += " · " + t("sun_line", { rise: state.wx.rise, set: state.wx.set });
+    g.textContent = base;
   }
   function fmtDate(d) {
     /* Clock date in the current language. toLocaleDateString with a
@@ -741,8 +754,8 @@
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 15; /* 0.3.13 was 14, 0.3.14 is 15 — bump on every release */
-  var APP_VERSION_NAME = "0.3.14";
+  var APP_VERSION_CODE = 16; /* 0.3.14 was 15, 0.4.0 is 16 — bump on every release */
+  var APP_VERSION_NAME = "0.4.0";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -1038,6 +1051,9 @@
     if (!node) return;
     if (node.getAttribute("data-screen")) { showScreen(node.getAttribute("data-screen")); return; }
     if (node.getAttribute("data-cat") !== null) { selectCat(parseInt(node.getAttribute("data-cat"), 10)); return; }
+    if (node.getAttribute("data-livecat") !== null) { selectLiveRow(node); return; }
+    if (node.getAttribute("data-radiocat") !== null) { selectRadioCat(parseInt(node.getAttribute("data-radiocat"), 10)); return; }
+    if (node.getAttribute("data-news") !== null) { try { window.open(node.getAttribute("data-news"), "_blank"); } catch (e) {} return; }
     if (node.getAttribute("data-play") !== null) { playChannel(JSON.parse(node.getAttribute("data-play"))); return; }
     if (node.getAttribute("data-theme")) { saveTheme(node.getAttribute("data-theme")); renderThemes(); if (state.screen === "home") renderHome(); toast(t("theme_applied", { name: themeByKey(node.getAttribute("data-theme")).name })); return; }
     if (node.getAttribute("data-app") !== null) { launchApp(JSON.parse(node.getAttribute("data-app"))); return; }
@@ -1062,7 +1078,7 @@
 
   /* ---------- screens ---------- */
   function showScreen(name) {
-    var names = ["home", "livetv", "picks", "games", "themes", "player", "widgets", "apps", "settings", "wifi", "readme", "photos", "forecast", "matches", "movies", "update", "pin", "grownups", "kidsapps", "timesup", "calendar", "caledit", "birthday"], i;
+    var names = ["home", "livetv", "radio", "watching", "picks", "games", "themes", "player", "widgets", "apps", "settings", "wifi", "readme", "photos", "forecast", "matches", "movies", "update", "pin", "grownups", "kidsapps", "timesup", "calendar", "caledit", "birthday"], i;
     /* A stale deep link (a screen that no longer exists) must land on
      * Home, not throw on a missing section. */
     if (names.indexOf(name) < 0) name = "home";
@@ -1070,7 +1086,7 @@
      * manager, Widgets manager, Top picks / Movies (Tubi is not
      * kids-filtered), Photos, Read Me or Update screen. The timer
      * tick re-checks on every screen change. */
-    if (state.kids && ["picks", "movies", "widgets", "apps", "settings", "wifi", "photos", "readme", "update"].indexOf(name) >= 0) name = "home";
+    if (state.kids && ["radio", "watching", "picks", "movies", "widgets", "apps", "settings", "wifi", "photos", "readme", "update"].indexOf(name) >= 0) name = "home";
     for (i = 0; i < names.length; i++) $("screen-" + names[i]).classList.add("hidden");
     state.screen = name;
     $("screen-" + name).classList.remove("hidden");
@@ -1078,12 +1094,14 @@
      * tab, and so on. Managers, Settings and Wi-Fi keep the tab that
      * was active when they opened; the Wi-Fi / Settings pill itself
      * fills with the theme accent while its screen is open. */
-    var tabForScreen = { home: "home", livetv: "livetv", picks: "picks", games: "games", themes: "themes", calendar: "calendar", widgets: "home", apps: "home", settings: state.activeTab, wifi: state.activeTab, readme: state.activeTab, photos: state.activeTab, forecast: state.activeTab, matches: state.activeTab, movies: state.activeTab, player: state.activeTab, update: state.activeTab, pin: state.activeTab, grownups: state.activeTab, kidsapps: state.activeTab, timesup: state.activeTab, caledit: state.activeTab, birthday: state.activeTab };
+    var tabForScreen = { home: "home", livetv: "livetv", radio: "radio", watching: "watching", picks: "watching", games: "games", themes: "themes", calendar: "calendar", widgets: "home", apps: "apps", settings: state.activeTab, wifi: state.activeTab, readme: state.activeTab, photos: state.activeTab, forecast: state.activeTab, matches: state.activeTab, movies: state.activeTab, player: state.activeTab, update: state.activeTab, pin: state.activeTab, grownups: state.activeTab, kidsapps: state.activeTab, timesup: state.activeTab, caledit: state.activeTab, birthday: state.activeTab };
     setActiveTab(tabForScreen[name] || "home");
     var wp = $("pill-wifi"); if (wp) wp.classList.toggle("selected", name === "wifi");
     var sp = $("pill-settings"); if (sp) sp.classList.toggle("selected", name === "settings");
     if (name === "home") renderHome();
     if (name === "livetv") { renderLiveTv(); }
+    if (name === "radio") renderRadio();
+    if (name === "watching") renderWatching();
     if (name === "picks") renderPicks();
     if (name === "games") renderGames();
     if (name === "themes") renderThemes();
@@ -1104,10 +1122,10 @@
     if (name === "calendar") renderCalendar();
     if (name === "caledit") renderCalEdit();
     if (name === "birthday") renderBirthday();
-    if (name === "livetv") {
-      /* Focus the category actually shown, not the first row. */
-      var catNodes = $("cat-list").querySelectorAll(".focusable");
-      setFocus(catNodes[state.cat] || contentFocusables()[0] || null);
+    if (name === "livetv" || name === "radio") {
+      /* Focus the selected sidebar row, not the first row. */
+      var selNode = document.querySelector("#screen-" + name + " .cat.sel");
+      setFocus(selNode || contentFocusables()[0] || null);
     } else if (name === "home") {
       /* Home opens on the Home tab — Down from there enters the page. */
       setFocus(tabEl("home") || contentFocusables()[0] || null);
@@ -1134,7 +1152,14 @@
     if (state.screen === "pin") { pinCancel(); return; }
     if (state.screen === "birthday") { showScreen("home"); return; }
     if (state.screen === "caledit") { showScreen("calendar"); return; }
-    if (state.screen === "player") { closePlayer(); showScreen("livetv"); return; }
+    if (state.screen === "player") {
+      /* Radio keeps playing in the background (Now Playing bar)
+       * while the app stays open — Back just leaves the player.
+       * A TV channel stops, like Android. */
+      if (state.current && state.current.kind === 7) { leavePlayer(); showScreen(state.playerReturn || "radio"); }
+      else { closePlayer(); showScreen(state.playerReturn || "livetv"); }
+      return;
+    }
     if (state.screen === "home") {
       if (state.backArm) {
         /* TIZEN: tizen.application.getCurrentApplication().exit(); */
@@ -1148,22 +1173,87 @@
 
   /* ---------- home ---------- */
   function renderHome() {
-    /* 0.3.6 — Home ends after Your apps (Bacem: "it goes by tab not
-     * down"). The Live TV / Top picks / Games / Themes rows that used
-     * to sit below the apps are GONE from Home — those sections open
-     * FULL from their tabs only. Home is: widgets row, apps row, and
-     * nothing after it, so the page does not scroll down to anything.
-     * Down from the Home tab enters the widgets row; Down from the
-     * apps row has nowhere to go (move() finds no row below). */
+    /* 0.4.0 Family Home mirrors Android 244: Now Playing card left,
+     * Matches + Top movies banners stacked right, Your apps below.
+     * Kids Home is unchanged (Timer/My Day/Sun/Games + allowlist). */
     var badge = $("kids-badge");
     if (badge) {
       badge.classList.toggle("hidden", !state.kids);
       if (state.kids) badge.textContent = t("kids_badge");
     }
+    updateGreeting();
+    var head = document.querySelector(".home-head");
+    if (head) head.style.display = state.kids ? "" : "none";
     var wrap = $("home-rows");
     wrap.innerHTML = "";
-    wrap.appendChild(renderWidgetsRow(0));
-    wrap.appendChild(renderAppsRow(1));
+    if (state.kids) {
+      wrap.appendChild(renderWidgetsRow(0));
+      wrap.appendChild(renderAppsRow(1));
+      return;
+    }
+    var top = el("div", "home-top");
+    if (widgetOn("nowplaying")) top.appendChild(nowPlayingCard());
+    var banners = el("div", "banners");
+    if (widgetOn("matches")) banners.appendChild(homeBanner("matches", 0));
+    if (widgetOn("toppicks")) banners.appendChild(homeBanner("toppicks", 1));
+    if (banners.childNodes.length) top.appendChild(banners);
+    if (top.childNodes.length) wrap.appendChild(top);
+    wrap.appendChild(renderAppsRow(2));
+  }
+  function npButton(label, action, ri, ci, main) {
+    var b = el("div", "np-btn focusable" + (main ? " main" : ""), label);
+    b.setAttribute("data-row", String(ri)); b.setAttribute("data-col", String(ci));
+    b.setAttribute("data-action", action);
+    b.addEventListener("click", function () { runAction(this.getAttribute("data-action"), this); });
+    return b;
+  }
+  function nowPlayingCard() {
+    /* Radio owns the bar on Tizen: Samsung gives no notification
+     * access, so Spotify/YouTube titles are never faked — Play from
+     * launches those TV apps, named exactly. */
+    var card = el("div", "np-card");
+    card.appendChild(el("div", "np-cap", widgetName("nowplaying").toUpperCase()));
+    var playing = state.current && state.current.kind === 7;
+    card.appendChild(el("div", "np-title", playing ? state.current.name : t("np_radio_start")));
+    if (playing) card.appendChild(el("div", "np-sub", state.current.sub || ""));
+    var bars = el("div", "np-bars" + (playing && !state.radioPaused ? "" : " paused"));
+    var heights = [18, 34, 44, 26, 38, 16, 30], i;
+    for (i = 0; i < heights.length; i++) { var bar = document.createElement("i"); bar.style.height = heights[i] + "px"; bars.appendChild(bar); }
+    card.appendChild(bars);
+    var controls = el("div", "np-controls");
+    controls.appendChild(npButton(t("np_play_from", { name: state.playFrom }), "np:from", 0, 0, true));
+    if (playing) controls.appendChild(npButton(state.radioPaused ? t("np_resume") : t("np_pause"), "np:pause", 0, 1));
+    controls.appendChild(npButton("⏮ " + t("np_prev"), "np:prev", 0, 2));
+    controls.appendChild(npButton("⏭ " + t("np_next"), "np:next", 0, 3));
+    card.appendChild(controls);
+    if (state.npChooser) {
+      var chooser = el("div", "np-controls");
+      chooser.appendChild(npButton("Radio", "np:from:Radio", 1, 0, state.playFrom === "Radio"));
+      chooser.appendChild(npButton("Spotify", "np:from:Spotify", 1, 1, state.playFrom === "Spotify"));
+      chooser.appendChild(npButton("YouTube", "np:from:YouTube", 1, 2, state.playFrom === "YouTube"));
+      card.appendChild(chooser);
+    }
+    return card;
+  }
+  function homeBanner(key, ri) {
+    var b = el("div", "banner focusable" + (key === "matches" ? " banner-matches" : ""));
+    b.setAttribute("data-row", String(ri)); b.setAttribute("data-col", "4");
+    b.setAttribute("data-widget", key);
+    b.appendChild(el("div", "banner-title", widgetName(key)));
+    var sub;
+    if (key === "matches") {
+      if (!state.matches) sub = t("matches_loading");
+      else if (!state.matches.ok) sub = t("matches_unavail");
+      else if (!state.matches.list.length) sub = t("matches_none");
+      else sub = matchLine(state.matches.list[0]);
+    } else {
+      if (!state.tubiTitles) sub = t("toppicks_loading");
+      else if (!state.tubiTitles.ok || !state.tubiTitles.list.length) sub = t("toppicks_none");
+      else sub = topTitleLine(state.tubiTitles.list, 0);
+    }
+    b.appendChild(el("div", "banner-sub", sub));
+    b.addEventListener("click", function () { showScreen(key === "matches" ? "matches" : "movies"); });
+    return b;
   }
   function homeRowEl(title, hint, rowId) {
     var row = el("div", "hrow");
@@ -1249,29 +1339,39 @@
     return init;
   }
   /* ---------- Themes picker (Android fillThemePanel: tap applies at once) ---------- */
-  function themeKind(th, i) {
-    if (i < 7) return t("kind_team");
-    if (i < 11) return t("kind_mosque");
-    if (i < 21) return t("kind_event");
-    if (i === 21) return t("kind_kids");
-    if (i < 26) return t("kind_cartoon");
-    return t("kind_colour");
+  function themeKind(th) {
+    return t(["kind_team", "kind_mosque", "kind_event", "kind_kids", "kind_colour"][typeof th.cat === "number" ? th.cat : 4]);
+  }
+  function themeSortKey(name) {
+    return name.toLowerCase().replace(/[éèê]/g, "e").replace(/[àá]/g, "a").replace(/ç/g, "c");
   }
   function renderThemes() {
+    /* 0.4.0: grouped Teams/Mosques/Holidays/Kids/Colours, A-Z inside
+     * each (Android 240), preview pane right. Colour swatches only —
+     * theme photos would not fit the TV; the 4 kids photos stay.
+     * Kids sees only the 5 kids themes. */
     var grid = $("theme-grid"), i, th, card, sw;
     grid.innerHTML = "";
     $("themes-current").textContent = t("themes_now", { name: themeByKey(themeKey()).name });
-    /* Kids sees only the 5 kids themes (Android rule). The grid
-     * position counts rendered cards, not the full theme index —
-     * the 5 kids themes sit at indices 21-25 and would otherwise
-     * land on row 4 with a gap. */
-    var list = state.kids ? CEMBA_KIDS_THEMES : null, n = 0;
-    for (i = 0; i < CEMBA_THEMES.length; i++) {
-      th = CEMBA_THEMES[i];
-      if (list && list.indexOf(th.key) < 0) continue;
+    function tcat(th) { return typeof th.cat === "number" ? th.cat : 4; }
+    var list = CEMBA_THEMES.slice().sort(function (a, b) {
+      if (tcat(a) !== tcat(b)) return tcat(a) - tcat(b);
+      var ka = themeSortKey(a.name), kb = themeSortKey(b.name);
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+    var catKeys = ["theme_cat_teams", "theme_cat_mosques", "theme_cat_holidays", "theme_cat_kids", "theme_cat_colours"];
+    var lastCat = -1, row = 0, col = 0;
+    for (i = 0; i < list.length; i++) {
+      th = list[i];
+      if (state.kids && CEMBA_KIDS_THEMES.indexOf(th.key) < 0) continue;
+      if (tcat(th) !== lastCat) {
+        lastCat = tcat(th);
+        if (col > 0) { row++; col = 0; }
+        grid.appendChild(el("div", "theme-head-row", t(catKeys[lastCat]).toUpperCase()));
+      }
       card = el("div", "theme-card focusable");
-      card.setAttribute("data-row", String(Math.floor(n / 5))); card.setAttribute("data-col", String(n % 5)); /* 5 across: 5x318 + 4x22 = 1678 < 1808 content width */
-      n++;
+      card.setAttribute("data-row", String(row)); card.setAttribute("data-col", String(col));
+      col++; if (col >= 4) { col = 0; row++; }
       card.setAttribute("data-theme", th.key);
       if (th.photo) {
         var timg = document.createElement("img");
@@ -1282,34 +1382,145 @@
         card.appendChild(sw);
       }
       card.appendChild(el("div", "theme-name", th.name));
-      card.appendChild(el("div", "theme-kind", themeKind(th, i)));
+      card.appendChild(el("div", "theme-kind", themeKind(th)));
       if (th.key === themeKey()) card.appendChild(el("div", "theme-now", "NOW"));
       card.addEventListener("click", function () {
         var k = this.getAttribute("data-theme");
         saveTheme(k); renderThemes(); toast(t("theme_applied", { name: themeByKey(k).name }));
+        var sel = document.querySelector('#theme-grid [data-theme="' + k + '"]');
+        if (sel) setFocus(sel);
       });
       grid.appendChild(card);
     }
+    var cur = themeByKey(themeKey()), prev = $("theme-preview");
+    if (prev) {
+      prev.innerHTML = "";
+      var big = el("div", "tp-big", cur.name);
+      if (cur.photo) big.style.backgroundImage = "url(" + cur.photo + ")";
+      else big.style.background = "linear-gradient(135deg," + cur.bg1 + "," + cur.bg2 + ")";
+      prev.appendChild(big);
+      prev.appendChild(el("div", "tp-sub", t("themes_note")));
+    }
   }
 
-  /* ---------- Live TV ---------- */
-  function cats() {
-    /* Kids Live TV shows only the 3 Kids categories (Android rule)
-     * and opens straight on Kids live (category 0). Family sees the
-     * full 20 — the kids arrays are never mixed into it. */
-    if (state.kids) {
-      return [
-        { name: "Kids", channels: CEMBA_DATA.arrays.KIDS_LIVE },
-        { name: "Kids Series", channels: CEMBA_DATA.arrays.KIDS_SERIES },
-        { name: "Kids Movies", channels: CEMBA_DATA.arrays.KIDS_MOVIES }
-      ];
+  /* ---------- Live TV (0.4.0 grouped sidebar, Android 243/244) ----------
+   * Groups start CLOSED; OK on a group opens its sub-list (and shows
+   * the group's channels). Order: All channels > ★ Favorites >
+   * Podcasts > YouTube live > Kids. Kids mode keeps its 3 categories
+   * only, no groups, no Favorites. */
+  function favUrls() {
+    var v = read("live_favs", ""), out = [], parts = v ? v.split("\n") : [], i;
+    for (i = 0; i < parts.length; i++) if (parts[i]) out.push(parts[i]);
+    return out;
+  }
+  function isFav(ch) { return !!(ch && ch.url && favUrls().indexOf(ch.url) >= 0); }
+  function toggleFav(ch) {
+    if (!ch || !ch.url) return;
+    var favs = favUrls(), i = favs.indexOf(ch.url), added = i < 0;
+    if (added) favs.push(ch.url); else favs.splice(i, 1);
+    store("live_favs", favs.join("\n"));
+    toast(t(added ? "fav_added" : "fav_removed", { name: ch.name }));
+    renderLiveTv();
+    var cards = $("grid").querySelectorAll(".focusable");
+    for (i = 0; i < cards.length; i++) {
+      try { if (JSON.parse(cards[i].getAttribute("data-play")).url === ch.url) { setFocus(cards[i]); return; } } catch (e) {}
     }
-    /* Provider channels were loaded here from the removed setup screen;
-     * with that screen gone there is no provider list to prepend. */
-    return CEMBA_DATA.categories.slice();
+    var sel = document.querySelector("#cat-list .cat.sel");
+    if (sel) setFocus(sel);
+  }
+  function concatArrays(names) {
+    var out = [], i, j, a;
+    for (i = 0; i < names.length; i++) { a = CEMBA_DATA.arrays[names[i]] || []; for (j = 0; j < a.length; j++) out.push(a[j]); }
+    return out;
+  }
+  function liveChannels(cat) {
+    var A = CEMBA_DATA.arrays;
+    switch (cat) {
+      case "all": return concatArrays(["FREE", "AR_NEWS", "AR_GEN", "SPORT", "WORLD", "SERIES", "DOC", "MOVIES", "MUSIC", "RELIGIOUS", "BUSINESS", "EDUCATION", "KIDS_MOVIES", "KIDS_SERIES", "YT"]);
+      case "tunisia": return [A.AR_GEN[0], A.AR_GEN[1], A.AR_GEN[2], A.AR_GEN[3], A.AR_GEN[4]].concat(A.YT);
+      case "news": return concatArrays(["FREE", "AR_NEWS"]);
+      case "arabic": return concatArrays(["AR_NEWS", "AR_GEN"]);
+      case "sport": return A.SPORT;
+      case "world": return A.WORLD;
+      case "series": return A.SERIES;
+      case "doc": return A.DOC;
+      case "movies": return A.MOVIES;
+      case "music": return A.MUSIC;
+      case "religious": return A.RELIGIOUS;
+      case "business": return A.BUSINESS;
+      case "education": return A.EDUCATION;
+      case "favorites": {
+        var favs = favUrls(), all = concatArrays(["FREE", "AR_NEWS", "AR_GEN", "SPORT", "WORLD", "SERIES", "DOC", "MOVIES", "MUSIC", "RELIGIOUS", "BUSINESS", "EDUCATION", "KIDS_MOVIES", "KIDS_SERIES", "KIDS_LIVE", "YT", "YT_AR", "PODCAST_TN", "PODCAST_EN", "PODCAST_FR"]);
+        var out = [], seen = {}, i;
+        for (i = 0; i < all.length; i++) if (all[i].url && favs.indexOf(all[i].url) >= 0 && !seen[all[i].url]) { seen[all[i].url] = 1; out.push(all[i]); }
+        return out;
+      }
+      case "podcasts": return concatArrays(["PODCAST_TN", "PODCAST_EN", "PODCAST_FR"]);
+      case "pod_tn": return A.PODCAST_TN;
+      case "pod_en": return A.PODCAST_EN;
+      case "pod_fr": return A.PODCAST_FR;
+      case "yt": return concatArrays(["YT", "YT_AR"]);
+      case "yt_tn": return A.YT;
+      case "yt_ar": return A.YT_AR;
+      case "docyt": return concatArrays(["DOC_YT_AR", "DOC_YT_EN", "DOC_YT_FR"]);
+      case "doc_ar": return A.DOC_YT_AR;
+      case "doc_en": return A.DOC_YT_EN;
+      case "doc_fr": return A.DOC_YT_FR;
+      case "kids": return concatArrays(["KIDS_MOVIES", "KIDS_SERIES", "KIDS_LIVE"]);
+      case "kids_movies": return A.KIDS_MOVIES;
+      case "kids_series": return A.KIDS_SERIES;
+      case "kids_live": return A.KIDS_LIVE;
+    }
+    return A.KIDS_LIVE;
+  }
+  function liveRows() {
+    if (state.kids) return [
+      { label: "Kids", cat: "kids_live", level: 0 },
+      { label: "Kids Series", cat: "kids_series", level: 0 },
+      { label: "Kids Movies", cat: "kids_movies", level: 0 }
+    ];
+    var rows = [
+      { label: "All channels", cat: "all", level: 0, group: "all" },
+      { label: "Tunisia", cat: "tunisia", level: 1, parent: "all" },
+      { label: "News", cat: "news", level: 1, parent: "all" },
+      { label: "Arabic", cat: "arabic", level: 1, parent: "all" },
+      { label: "Sport", cat: "sport", level: 1, parent: "all" },
+      { label: "World", cat: "world", level: 1, parent: "all" },
+      { label: "Series", cat: "series", level: 1, parent: "all" },
+      { label: "Documentary", cat: "doc", level: 1, parent: "all" },
+      { label: "Movies", cat: "movies", level: 1, parent: "all" },
+      { label: "Music", cat: "music", level: 1, parent: "all" },
+      { label: "Religious", cat: "religious", level: 1, parent: "all" },
+      { label: "Business", cat: "business", level: 1, parent: "all" },
+      { label: "Education", cat: "education", level: 1, parent: "all" },
+      { label: "Favorites", cat: "favorites", level: 0 },
+      { label: "Podcasts", cat: "podcasts", level: 0, group: "podcasts" },
+      { label: "Podcasts Tunisian", cat: "pod_tn", level: 1, parent: "podcasts" },
+      { label: "Podcasts English", cat: "pod_en", level: 1, parent: "podcasts" },
+      { label: "Podcasts French", cat: "pod_fr", level: 1, parent: "podcasts" },
+      { label: "YouTube live", cat: "yt", level: 0, group: "yt" },
+      { label: "Tunisia", cat: "yt_tn", level: 1, parent: "yt" },
+      { label: "YouTube Arabic", cat: "yt_ar", level: 1, parent: "yt" },
+      { label: "Documentary", cat: "docyt", level: 1, parent: "yt", group: "docyt" },
+      { label: "Documentary Arabic", cat: "doc_ar", level: 2, parent: "docyt" },
+      { label: "Documentary English", cat: "doc_en", level: 2, parent: "docyt" },
+      { label: "Documentary French", cat: "doc_fr", level: 2, parent: "docyt" },
+      { label: "Kids", cat: "kids", level: 0, group: "kids" },
+      { label: "Kids Movies", cat: "kids_movies", level: 1, parent: "kids" },
+      { label: "Kids Series", cat: "kids_series", level: 1, parent: "kids" },
+      { label: "Kids", cat: "kids_live", level: 1, parent: "kids" }
+    ], out = [], i, r;
+    for (i = 0; i < rows.length; i++) {
+      r = rows[i];
+      if (!r.parent) { out.push(r); continue; }
+      if (!state.liveExpanded[r.parent]) continue;
+      if (r.parent === "docyt" && !state.liveExpanded.yt) continue;
+      out.push(r);
+    }
+    return out;
   }
   function currentCatChannels() {
-    var list = cats(), cat = list[state.cat] || list[0], ch = cat.channels, out = [], i;
+    var ch = liveChannels(state.liveCat), out = [], i;
     if (state.search) {
       var needle = state.search.toLowerCase();
       for (i = 0; i < ch.length; i++) if (ch[i].name.toLowerCase().indexOf(needle) >= 0) out.push(ch[i]);
@@ -1323,39 +1534,217 @@
     if (ch.kind === 0 || ch.kind === 5) return ["YouTube", "yt"];
     return ["LIVE", ""];
   }
+  function channelCard(ch, ri, ci) {
+    var badge = badgeFor(ch);
+    var card = el("div", "card focusable");
+    card.setAttribute("data-row", String(ri)); card.setAttribute("data-col", String(ci));
+    card.setAttribute("data-play", JSON.stringify(ch));
+    card.appendChild(logoInit(ch));
+    card.appendChild(el("div", "card-name", ch.name));
+    card.appendChild(el("div", "card-sub", ch.sub));
+    if (isFav(ch)) card.appendChild(el("div", "card-star", "★"));
+    else card.appendChild(el("div", "card-badge " + badge[1], badge[0]));
+    card.addEventListener("click", function () { playChannel(JSON.parse(this.getAttribute("data-play"))); });
+    return card;
+  }
   function renderLiveTv() {
-    var list = cats(), catEl = $("cat-list"), grid = $("grid"), i, c, card, badge, init;
+    if (state.kids && ["kids_live", "kids_series", "kids_movies"].indexOf(state.liveCat) < 0) state.liveCat = "kids_live";
+    var rows = liveRows(), catEl = $("cat-list"), grid = $("grid"), i, c, r;
     catEl.innerHTML = ""; grid.innerHTML = "";
-    for (i = 0; i < list.length; i++) {
-      c = el("div", "cat focusable", catName(list[i].name) + "  (" + list[i].channels.length + ")");
-      c.setAttribute("data-row", String(i)); c.setAttribute("data-col", "0"); c.setAttribute("data-cat", String(i));
-      c.addEventListener("click", function () { selectCat(parseInt(this.getAttribute("data-cat"), 10)); });
+    for (i = 0; i < rows.length; i++) {
+      r = rows[i];
+      c = el("div", "cat focusable lvl" + r.level + (r.group ? " group" : "") + (r.cat === state.liveCat && r.level === (state.liveLevel || 0) ? " sel" : ""));
+      c.appendChild(el("span", null, catName(r.label)));
+      if (r.group) c.appendChild(el("span", "cat-chev", state.liveExpanded[r.group] ? "▾" : "▸"));
+      c.setAttribute("data-row", String(i)); c.setAttribute("data-col", "0");
+      c.setAttribute("data-livecat", r.cat); c.setAttribute("data-livelevel", String(r.level));
+      if (r.group) c.setAttribute("data-livegroup", r.group);
+      c.addEventListener("click", function () { selectLiveRow(this); });
       catEl.appendChild(c);
     }
     var chs = currentCatChannels();
-    var cat = list[state.cat] || list[0];
-    $("grid-title").textContent = catName(cat.name);
-    $("grid-sub").textContent = t("channels_n", { n: chs.length }) + (state.search ? t("search_suffix", { q: state.search }) : "");
-    $("cat-count").textContent = t("page_cat", { n: list.length });
-    for (i = 0; i < chs.length; i++) {
-      badge = badgeFor(chs[i]);
-      card = el("div", "card focusable");
-      card.setAttribute("data-row", String(Math.floor(i / 4))); card.setAttribute("data-col", String(1 + (i % 4)));
-      card.setAttribute("data-play", JSON.stringify(chs[i]));
-      card.appendChild(logoInit(chs[i]));
-      card.appendChild(el("div", "card-name", chs[i].name));
-      card.appendChild(el("div", "card-sub", chs[i].sub));
-      card.appendChild(el("div", "card-badge " + badge[1], badge[0]));
-      card.addEventListener("click", function () { playChannel(JSON.parse(this.getAttribute("data-play"))); });
-      grid.appendChild(card);
+    var label = state.liveCat;
+    for (i = 0; i < rows.length; i++) if (rows[i].cat === state.liveCat) { label = rows[i].label; break; }
+    $("grid-title").textContent = catName(label);
+    $("grid-sub").textContent = t("channels_n", { n: chs.length }) + (state.search ? t("search_suffix", { q: state.search }) : "") + (!state.kids ? " · " + t("livetv_fav_hint") : "");
+    $("cat-count").textContent = t("page_cat", { n: rows.length });
+    if (!chs.length && state.liveCat === "favorites") {
+      var empty = el("div", "card");
+      empty.appendChild(logoInit({ color: "#3A4152", init: "★" }));
+      empty.appendChild(el("div", "card-name", t("fav_none")));
+      empty.appendChild(el("div", "card-sub", t("fav_none_sub")));
+      grid.appendChild(empty);
     }
+    for (i = 0; i < chs.length; i++) grid.appendChild(channelCard(chs[i], Math.floor(i / 4), 1 + (i % 4)));
     var pill = $("search-pill");
     pill.className = "search-pill focusable"; pill.setAttribute("data-row", "-1"); pill.setAttribute("data-col", "4"); pill.setAttribute("data-action", "search");
   }
-  function selectCat(i) {
-    state.cat = i; state.search = null; renderLiveTv();
+  function selectLiveRow(node) {
+    var cat = node.getAttribute("data-livecat"), group = node.getAttribute("data-livegroup");
+    state.liveCat = cat;
+    state.liveLevel = parseInt(node.getAttribute("data-livelevel") || "0", 10);
+    state.search = null;
+    if (group) {
+      state.liveExpanded[group] = !state.liveExpanded[group];
+      renderLiveTv();
+      var sel = document.querySelector("#cat-list .cat.sel");
+      if (sel) setFocus(sel);
+      return;
+    }
+    renderLiveTv();
     var cards = $("grid").querySelectorAll(".focusable");
     if (cards.length > 0) setFocus(cards[0]);
+    else { var s2 = document.querySelector("#cat-list .cat.sel"); if (s2) setFocus(s2); }
+  }
+  function selectCat(i) { /* legacy deep link ?cat= : map old indices roughly */
+    var map = ["all", "tunisia", "news", "arabic", "sport", "yt_tn"];
+    state.liveCat = map[i] || "all"; state.liveLevel = 0; state.search = null;
+    renderLiveTv();
+  }
+
+  /* ---------- Radio (0.4.0 own tab, Android 243/244) ---------- */
+  var RADIO_SUBS = [
+    ["Live radio streaming", "RADIO_LIVE"], ["Radio Tunisian", "RADIO_TN"],
+    ["Radio Arabic", "RADIO_AR"], ["Radio World", "RADIO_WORLD"],
+    ["Radio Canadian", "RADIO_CA"], ["Radio French", "RADIO_FR"],
+    ["Radio USA", "RADIO_US"], ["Quran", "RADIO_QURAN"]
+  ];
+  function radioStations() { return CEMBA_DATA.arrays[RADIO_SUBS[state.radioCat][1]] || []; }
+  function renderRadio() {
+    var catEl = $("radio-cat-list"), grid = $("radio-grid"), i, c;
+    catEl.innerHTML = ""; grid.innerHTML = "";
+    for (i = 0; i < RADIO_SUBS.length; i++) {
+      c = el("div", "cat focusable" + (i === state.radioCat ? " sel" : ""));
+      c.appendChild(el("span", null, catName(RADIO_SUBS[i][0])));
+      c.setAttribute("data-row", String(i)); c.setAttribute("data-col", "0");
+      c.setAttribute("data-radiocat", String(i));
+      c.addEventListener("click", function () { selectRadioCat(parseInt(this.getAttribute("data-radiocat"), 10)); });
+      catEl.appendChild(c);
+    }
+    var st = radioStations();
+    $("radio-grid-title").textContent = catName(RADIO_SUBS[state.radioCat][0]);
+    $("radio-count").textContent = t("channels_n", { n: st.length });
+    for (i = 0; i < st.length; i++) grid.appendChild(channelCard(st[i], Math.floor(i / 4), 1 + (i % 4)));
+    renderRadioNp(Math.ceil(st.length / 4));
+  }
+  function selectRadioCat(i) {
+    state.radioCat = i;
+    renderRadio();
+    var cards = $("radio-grid").querySelectorAll(".focusable");
+    if (cards.length > 0) setFocus(cards[0]);
+  }
+  function renderRadioNp(ri) {
+    var wrap = $("radio-np");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    if (!(state.current && state.current.kind === 7)) return;
+    var card = el("div", "np-card");
+    card.appendChild(el("div", "np-cap", widgetName("nowplaying").toUpperCase()));
+    card.appendChild(el("div", "np-title", state.current.name));
+    var controls = el("div", "np-controls");
+    controls.appendChild(npButton(state.radioPaused ? t("np_resume") : t("np_pause"), "np:pause", ri, 1, true));
+    controls.appendChild(npButton("⏮ " + t("np_prev"), "np:prev", ri, 2));
+    controls.appendChild(npButton("⏭ " + t("np_next"), "np:next", ri, 3));
+    card.appendChild(controls);
+    wrap.appendChild(card);
+  }
+
+  /* ---------- Watching (0.4.0: Top picks + grouped News) ---------- */
+  var NEWS_FEEDS = [
+    ["MOSAIQUE FM", ["https://www.mosaiquefm.net/fr/rss", "https://www.mosaiquefm.net/rss"]],
+    ["CBC NEWS", ["https://www.cbc.ca/webfeed/rss/rss-topstories"]],
+    ["RADIO-CANADA", ["https://ici.radio-canada.ca/rss/4159"]]
+  ];
+  function fetchNews() {
+    if (state.news && Date.now() - state.news.t < 600000) return;
+    state.news = { t: Date.now(), bySource: {} };
+    NEWS_FEEDS.forEach(function (feed) {
+      var src = feed[0];
+      function tryUrl(idx) {
+        if (idx >= feed[1].length) {
+          state.news.bySource[src] = [];
+          if (state.screen === "watching") renderWatching();
+          return;
+        }
+        fetch(feed[1][idx]).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); }).then(function (xml) {
+          var doc = new DOMParser().parseFromString(xml, "text/xml");
+          var items = doc.getElementsByTagName("item"), out = [], i, title, link, date;
+          for (i = 0; i < items.length && out.length < 5; i++) {
+            title = items[i].getElementsByTagName("title")[0];
+            link = items[i].getElementsByTagName("link")[0];
+            date = items[i].getElementsByTagName("pubDate")[0];
+            if (title && link) out.push({ title: title.textContent, link: link.textContent, date: date ? date.textContent : "" });
+          }
+          if (!out.length) { tryUrl(idx + 1); return; }
+          state.news.bySource[src] = out;
+          if (state.screen === "watching") renderWatching();
+        }).catch(function () { tryUrl(idx + 1); });
+      }
+      tryUrl(0);
+    });
+  }
+  function renderWatching() {
+    var body = $("watching-body");
+    if (!body) return;
+    body.innerHTML = "";
+    var ri = 0, i;
+    body.appendChild(el("div", "watch-head", t("picks_title").toUpperCase()));
+    var prow = el("div", "watch-row");
+    if (!state.tubiTitles) {
+      prow.appendChild(el("div", "sub-dim", t("toppicks_loading")));
+      fetchTubiTitles();
+    } else if (!state.tubiTitles.ok || !state.tubiTitles.list.length) {
+      prow.appendChild(el("div", "sub-dim", t("toppicks_none")));
+    } else {
+      for (i = 0; i < Math.min(6, state.tubiTitles.list.length); i++) {
+        var tt = state.tubiTitles.list[i];
+        var p = el("div", "pick watch-pick focusable");
+        p.setAttribute("data-row", String(ri)); p.setAttribute("data-col", String(i));
+        p.setAttribute("data-tubi", tt.id);
+        var art = el("div", "pick-art");
+        var imgUrl = tt.landscape || tt.poster;
+        if (imgUrl) {
+          var pimg = document.createElement("img");
+          pimg.className = "pick-logo"; pimg.src = imgUrl; pimg.alt = "";
+          pimg.onerror = function () { this.style.display = "none"; };
+          art.appendChild(pimg);
+        } else art.appendChild(el("span", "pick-art-text", tt.title.substring(0, 2).toUpperCase()));
+        p.appendChild(art);
+        p.appendChild(el("div", "pick-name", tt.title));
+        p.appendChild(el("div", "pick-sub", (tt.year > 0 ? tt.year + " · " : "") + (isMovieTitle(tt) ? t("movies_movie") : t("movies_series"))));
+        p.addEventListener("click", function () { openTubiTitle(this.getAttribute("data-tubi")); });
+        prow.appendChild(p);
+      }
+    }
+    body.appendChild(prow);
+    ri++;
+    fetchNews();
+    NEWS_FEEDS.forEach(function (feed) {
+      var src = feed[0];
+      body.appendChild(el("div", "watch-head", src));
+      var row = el("div", "watch-row");
+      var items = state.news ? state.news.bySource[src] : null;
+      if (!items) {
+        row.appendChild(el("div", "sub-dim", t("news_loading")));
+      } else if (!items.length) {
+        /* Honest empty row: the feed could not be read from the TV
+         * (CBC/Mosaique send no CORS header) — never invented. */
+        row.appendChild(el("div", "sub-dim", t("news_unavail")));
+      } else {
+        items.forEach(function (it, ci) {
+          var card = el("div", "watch-card focusable");
+          card.setAttribute("data-row", String(ri)); card.setAttribute("data-col", String(ci));
+          card.setAttribute("data-news", it.link);
+          card.appendChild(el("div", "wc-src", src));
+          card.appendChild(el("div", "wc-title", it.title));
+          card.appendChild(el("div", "wc-sub", t("news_open")));
+          card.addEventListener("click", function () { try { window.open(this.getAttribute("data-news"), "_blank"); } catch (e) {} });
+          row.appendChild(card);
+        });
+      }
+      body.appendChild(row);
+      ri++;
+    });
   }
 
   /* ---------- Top picks (Tubi) ---------- */
@@ -1406,7 +1795,7 @@
     });
     function renderPickFallback(note) {
       var movies = null, i;
-      for (i = 0; i < CEMBA_DATA.categories.length; i++) if (CEMBA_DATA.categories[i].name === "Movies") movies = CEMBA_DATA.categories[i].channels;
+      movies = CEMBA_DATA.arrays.MOVIES;
       row.innerHTML = "";
       for (i = 0; i < movies.length; i++) {
         var p = el("div", "pick focusable");
@@ -1681,7 +2070,14 @@
      * (an iframe cannot embed another site's player), so it opens in
      * the Samsung browser with the honest note. */
     if (ch.kind === 6) { toast(t("toast_cartoony")); try { window.open(ch.url, "_blank"); } catch (e) {} return; }
-    state.current = ch; state.triedAlt = false;
+    state.current = ch; state.triedAlt = false; state.altIndex = 0; state.radioPaused = false;
+    if (state.screen === "radio" || state.screen === "livetv" || state.screen === "home") state.playerReturn = state.screen;
+    if (ch.kind === 7) {
+      var list = state.screen === "radio" ? radioStations() : concatArrays(["RADIO_LIVE", "RADIO_TN", "RADIO_AR", "RADIO_WORLD", "RADIO_CA", "RADIO_FR", "RADIO_US", "RADIO_QURAN"]);
+      state.radioList = list;
+      state.radioIndex = -1;
+      for (var ri2 = 0; ri2 < list.length; ri2++) if (list[ri2].url === ch.url) { state.radioIndex = ri2; break; }
+    }
     showScreen("player");
     var isRadio = ch.kind === 7;
     $("radio-panel").classList.toggle("hidden", !isRadio);
@@ -1755,15 +2151,26 @@
     video.addEventListener("error", function () { onPlayError(ch); });
   }
   function onPlayError(ch) {
-    /* Android PlayerActivity tries the fallback URL (Ch.alt) once. */
-    if (ch && ch.alt && !state.triedAlt) {
-      state.triedAlt = true;
-      $("player-status").textContent = t("trying"); $("player-status").style.display = "block";
-      startPlayback(ch.alt, ch);
-      return;
+    /* Android 244: channels carry several backup streams (Ch.alt,
+     * newline-joined) and the player tries each before giving up. */
+    if (ch && ch.alt) {
+      var alts = ch.alt.split("\n");
+      if (state.altIndex < alts.length) {
+        var next = alts[state.altIndex++];
+        state.triedAlt = true;
+        $("player-status").textContent = t("trying"); $("player-status").style.display = "block";
+        startPlayback(next, ch);
+        return;
+      }
     }
     $("player-status").textContent = t("stream_unavail");
     $("player-status").style.display = "block";
+  }
+  function leavePlayer() {
+    /* Leave the player screen but keep radio playing (background
+     * while the app stays open; leaving to another TV app suspends
+     * it — the bar ownership is in-app only). */
+    document.body.classList.remove("playing");
   }
   function closePlayer() {
     document.body.classList.remove("avplay");
@@ -1771,10 +2178,10 @@
     try { if (typeof webapis !== "undefined" && webapis.avplay) webapis.avplay.stop(); } catch (e) {}
     var v = $("video"); try { v.pause(); } catch (e) {} v.removeAttribute("src"); try { v.load(); } catch (e) {}
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
-    state.current = null;
+    state.current = null; state.radioPaused = false;
   }
   function togglePlayPause() {
-    if (state.screen !== "player" || !state.current) return;
+    if (!state.current) return;
     var v = $("video"), isRadio = state.current.kind === 7;
     try {
       if (typeof webapis !== "undefined" && webapis.avplay) {
@@ -1784,6 +2191,8 @@
     } catch (e) {}
     if (isRadio) {
       var paused = v.paused;
+      try { if (typeof webapis !== "undefined" && webapis.avplay) paused = webapis.avplay.getState() !== "PLAYING"; } catch (e2) {}
+      state.radioPaused = paused;
       document.querySelector(".eq").classList.toggle("paused", paused);
       $("radio-hint").textContent = paused ? t("radio_paused") : t("radio_hint");
     } else {
@@ -1793,7 +2202,44 @@
   }
 
   /* ---------- actions ---------- */
+  function radioStep(dir) {
+    var list = state.radioList && state.radioList.length ? state.radioList : radioStations();
+    if (!list.length) { showScreen("radio"); return; }
+    var idx = state.radioIndex;
+    if (idx < 0 || idx >= list.length) idx = dir > 0 ? -1 : 0;
+    idx = (idx + dir + list.length) % list.length;
+    state.radioList = list;
+    playChannel(list[idx]);
+  }
   function runAction(action, node) {
+    if (action === "np:from") {
+      state.npChooser = !state.npChooser;
+      if (state.screen === "home") { renderHome(); var b = document.querySelector('[data-action="np:from"]'); if (b) setFocus(b); }
+      return;
+    }
+    if (action.indexOf("np:from:") === 0) {
+      var src = action.substring(8);
+      state.playFrom = src; state.npChooser = false;
+      if (src === "Radio") {
+        if (state.current && state.current.kind === 7) { renderHome(); }
+        else showScreen("radio");
+      } else {
+        var apps = allApps(), found = null, ai;
+        for (ai = 0; ai < apps.length; ai++) if (apps[ai].name === src) found = apps[ai];
+        if (found) launchApp(found);
+        else toast(t("toast_app_noid", { name: src }));
+        if (state.screen === "home") renderHome();
+      }
+      return;
+    }
+    if (action === "np:pause") {
+      togglePlayPause();
+      if (state.screen === "home") { renderHome(); var pb = document.querySelector('[data-action="np:pause"]'); if (pb) setFocus(pb); }
+      else if (state.screen === "radio") { renderRadio(); var rb = document.querySelector('#radio-np [data-action="np:pause"]'); if (rb) setFocus(rb); }
+      return;
+    }
+    if (action === "np:prev") { radioStep(-1); return; }
+    if (action === "np:next") { radioStep(1); return; }
     if (action === "wifi") { showScreen("wifi"); return; }
     if (action === "settings") { showScreen("settings"); return; }
     if (action === "wifi:open-settings") { openTvSettings(); return; }
@@ -2315,12 +2761,14 @@
       tubiLoading = null;
       if (state.screen === "home") renderHome();
       if (state.screen === "movies") renderMovies();
+      if (state.screen === "watching") renderWatching();
       return state.tubiTitles;
     }).catch(function () {
       state.tubiTitles = { ok: false, list: [] };
       tubiLoading = null;
       if (state.screen === "home") renderHome();
       if (state.screen === "movies") renderMovies();
+      if (state.screen === "watching") renderWatching();
       return state.tubiTitles;
     });
     return tubiLoading;
@@ -2937,7 +3385,7 @@
      * while held just re-enter here with holdCard already set.
      * Family only: in Kids the apps row is the allowlist, organised
      * in Grown-ups settings — Jannah must not move apps by holding. */
-    if (k === 13 && !state.kids && state.screen === "home" && cur && cur.getAttribute("data-hrow") === "apps") {
+    if (k === 13 && !state.kids && cur && ((state.screen === "home" && cur.getAttribute("data-hrow") === "apps") || (state.screen === "livetv" && cur.getAttribute("data-play") !== null))) {
       if (!holdCard) { holdCard = cur; holdStart = Date.now(); if (cur.classList) cur.classList.add("holding"); }
       e.preventDefault(); return;
     }
@@ -2994,7 +3442,12 @@
     var card = holdCard, held = Date.now() - holdStart;
     holdCard = null; holdStart = 0;
     if (card.classList) card.classList.remove("holding");
-    if (held >= 700) {
+    if (held >= 700 && card.getAttribute("data-play") !== null) {
+      /* Long hold on a Live TV channel toggles ★ Favorites
+       * (Android 243); a short press plays it as before. */
+      try { toggleFav(JSON.parse(card.getAttribute("data-play"))); } catch (err2) {}
+    }
+    else if (held >= 700) {
       /* Long hold opens the chooser focused on THIS app's row, so
        * organising starts where his finger already is. */
       var aname = null;
@@ -3099,6 +3552,8 @@
     } catch (e) {}
     maybeCheckForUpdates(); /* throttled to once a day, silent unless a newer version exists */
     if (params.screen === "livetv") { state.cat = parseInt(params.cat || "0", 10) || 0; showScreen("livetv"); }
+    else if (params.screen === "radio") { state.radioCat = parseInt(params.cat || "0", 10) || 0; showScreen("radio"); }
+    else if (params.screen === "watching") showScreen("watching");
     else if (params.screen === "picks") showScreen("picks");
     else if (params.screen === "games") showScreen("games");
     else if (params.screen === "themes") showScreen("themes");

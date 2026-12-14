@@ -20,8 +20,9 @@
 <body>
 <div id="app">
   <header id="topbar">
-    <div class="brand">CEMBA <span>HOME</span></div>
-    <div class="topmeta">Samsung TV &middot; Tizen prototype 0.3.14</div>
+    <div class="brand-wrap"><div class="brand">CEMBA <span>HOME</span></div>
+    <div class="greet" id="greet"></div></div>
+    <div class="topmeta">Samsung TV &middot; Tizen 0.4.0</div>
     <!-- Corner block (0.3.7, Android v1.1): weather icon + temp +
          Kitchener, divider, time + day/date — like his photo. Tap (OK)
          opens the full forecast. The big Weather card is gone. -->
@@ -101,6 +102,36 @@
     </div>
   </section>
 
+  <!-- RADIO (0.4.0, Android 243/244): own tab, 8 sub-categories
+       incl. Quran. OK plays; Back from the player keeps it playing
+       in the Now Playing bar while the app stays open. -->
+  <section id="screen-radio" class="screen hidden">
+    <div class="livetv-wrap">
+      <aside class="sidebar">
+        <div class="side-title"><span data-i18n="radio_title">Radio</span></div>
+        <div id="radio-cat-list"></div>
+        <div class="side-foot" id="radio-count"></div>
+      </aside>
+      <div class="main">
+        <div class="main-head">
+          <div><h2 id="radio-grid-title">Radio</h2><div class="main-sub" data-i18n="radio_sub">OK plays</div></div>
+        </div>
+        <div id="radio-grid" class="grid"></div>
+        <div id="radio-np"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WATCHING (0.4.0): Top picks (Tubi) + News grouped by source
+       (Mosaique FM / CBC / Radio-Canada RSS, same feeds as Android).
+       No Arabic IMDb cards (no poster/rating feed on Tizen yet). -->
+  <section id="screen-watching" class="screen hidden">
+    <h1 data-i18n="watching_title">Watching</h1>
+    <p class="sub" data-i18n="watching_sub">Top picks and the news, grouped by source.</p>
+    <div id="watching-body"></div>
+    <div class="hint" data-i18n="picks_hint">Left / Right to browse &middot; OK to open &middot; Back for home</div>
+  </section>
+
   <!-- TOP PICKS -->
   <section id="screen-picks" class="screen hidden">
     <h1><span data-i18n="picks_title">Top picks</span> <span class="badge-src">from Tubi</span></h1>
@@ -142,7 +173,7 @@
       <div><h1 data-i18n="themes_title">Themes</h1><p class="sub" data-i18n="themes_sub">Pick one — it applies at once, like on Android.</p></div>
       <div class="theme-current" id="themes-current"></div>
     </div>
-    <div id="theme-grid" class="theme-grid"></div>
+    <div class="theme-wrap"><div id="theme-grid" class="theme-grid"></div><div class="theme-preview" id="theme-preview"></div></div>
     <div class="hint" data-i18n="themes_hint">Arrows to move &nbsp;&middot;&nbsp; OK to apply &nbsp;&middot;&nbsp; Back for home</div>
     <div class="note" data-i18n="themes_note">Colour and gradient backgrounds only in this version — no club crest or photo backgrounds yet.</div>
   </section>

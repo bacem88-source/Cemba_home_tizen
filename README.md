@@ -1,4 +1,6 @@
-# Cemba Home — Tizen prototype 0.1
+# Cemba Home — Tizen
+
+Current version: **0.4.0 (code 16)**
 
 For Bacem's Samsung 43" UN43NU6900 (2018, Tizen 4.0). **Preview only — not
 tested on the TV, no `.wgt` packaged, nothing published.** Preview first,
@@ -32,7 +34,7 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   git-ignored — releases carry the `.wgt`, git carries the source.
 - **version.json** at the repo root carries the latest version, like
   Android's: `{"versionCode":10,"versionName":"0.3.9","wgtUrl":"…/releases/download/v0.3.9/CembaHome-Tizen-0.3.9.wgt","notes":"…"}`.
-  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10, 0.3.10 is 11, 0.3.11 is 12, 0.3.12 is 13, 0.3.13 is 14, 0.3.14 is 15 — bump the code on every
+  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10, 0.3.10 is 11, 0.3.11 is 12, 0.3.12 is 13, 0.3.13 is 14, 0.3.14 is 15, 0.4.0 is 16 — bump the code on every
   release, or the app cannot tell a newer version apart.
 - **Automatic update check** (`js/app.js`, modelled on Android
   v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
@@ -85,6 +87,56 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   (`icon.png`, 512×512) — the Android version has the Android mark
   at the bottom instead of the Tizen mark; the two icons are built
   from the same violet lion C.
+
+## 0.4.0 — UI upgrade mirroring Android 244 (built 2026-12-14, versionCode 16)
+
+Bacem approved the preview mockups (`previews/ui-upgrade/`) and said Go.
+Defaults for his unanswered questions: Watching = Top picks + grouped
+News only (no Arabic IMDb cards — no poster/rating feed on Tizen yet);
+Games tab kept (HDMI retro stick); themes = colour swatches only.
+
+- **Home** — tabs Home / Live TV / Radio / Watching / Games / Theme /
+  Apps / Kids + Wi-Fi/Settings. Greeting + sunrise/sunset line under
+  the brand, weather/clock corner. Now Playing card left (Radio owns
+  it; Play-from chooser Radio / Spotify / YouTube launches those TV
+  apps named exactly — no fake live titles, Samsung has no
+  notification access), Matches today + Top movies & series banners
+  stacked right, Your apps circles below. Widgets manager still
+  shows/hides (Settings → Widgets).
+- **Live TV** — grouped sidebar, groups start closed, sub-list opens
+  on OK: All channels > ★ Favorites > Podcasts > YouTube live > Kids.
+  All expands to Tunisia/News/Arabic/Sport/World/Series/Documentary/
+  Movies/Music/Religious/Business/Education. Channel data refreshed
+  from Android 244 (beIN 1–9, Arryadia, Religious/Business/Education,
+  "News" not "News — free"); the duplicated categories list in
+  data.js is gone, membership is built in app.js. Hold OK ~700 ms
+  toggles ★ Favorites (localStorage `cemba_live_favs`). Backup
+  streams: on AVPlay/HTML5 error the player tries each `alt` stream
+  before giving up. Initials stay, Search stays, Kids Live TV
+  unchanged (3 kids categories).
+- **Radio** — own tab, 8 sub-categories (Live radio streaming,
+  Tunisian, Arabic, World, Canadian, French, USA, Quran — Mishary,
+  Abdulbasit, Sudais, Kuwait, Nablus, Zitouna). IFM back in its
+  Android position (last in Tunisian). Back from the player keeps
+  radio playing in the Now Playing bar while the app stays open
+  (leaving to another TV app suspends it). Family-only.
+- **Themes** — 50 themes grouped Teams/Mosques/Holidays/Kids/
+  Colours, A–Z inside; 9 added (Sunshine, Candy, Aqua, Lime,
+  Rainbow, Bubble Gum, Peach, Mint, IT) as accent/gradient swatches;
+  preview pane right; kids picker still only the 5 kids themes;
+  4 kids photos stay.
+- **Watching** — Top picks (Tubi) + News grouped by source
+  (Mosaique FM / CBC / Radio-Canada, same RSS feeds as Android).
+  A source that cannot be read from the TV (CBC/Mosaique send no
+  CORS header) shows an honest unavailable row, never invented
+  headlines.
+- **Preserved** — Kids profile exactly (PIN, timer/bedtime,
+  Time's-up, calendar + birthday, kids widgets, allowlist,
+  Grown-ups), package `CembaHM001`, EN/FR/AR equal keys, Update
+  screen, Photos choose-from-files, apps chooser, HDMI Games,
+  AVPlay, TizenTube browser fallback (app ID still unknown).
+- **Size** — no new bundled images; data.js shrank (duplicated
+  categories removed). Measured .wgt size in the release notes.
 
 ## 0.3.14 — Ponytail cleanup: images recompressed + dead code removed (built 2026-12-14, versionCode 15)
 
