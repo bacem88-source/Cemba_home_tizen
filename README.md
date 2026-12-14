@@ -32,7 +32,7 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   git-ignored — releases carry the `.wgt`, git carries the source.
 - **version.json** at the repo root carries the latest version, like
   Android's: `{"versionCode":10,"versionName":"0.3.9","wgtUrl":"…/releases/download/v0.3.9/CembaHome-Tizen-0.3.9.wgt","notes":"…"}`.
-  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10, 0.3.10 is 11, 0.3.11 is 12, 0.3.12 is 13, 0.3.13 is 14 — bump the code on every
+  Version codes: 0.3.0 was 1, 0.3.1 is 2, 0.3.2 is 3, 0.3.3 is 4, 0.3.4 is 5, 0.3.5 is 6, 0.3.6 is 7, 0.3.7 is 8, 0.3.8 is 9, 0.3.9 is 10, 0.3.10 is 11, 0.3.11 is 12, 0.3.12 is 13, 0.3.13 is 14, 0.3.14 is 15 — bump the code on every
   release, or the app cannot tell a newer version apart.
 - **Automatic update check** (`js/app.js`, modelled on Android
   v4.31 `MainActivity.checkForUpdates`): on launch, throttled to
@@ -85,6 +85,71 @@ No Kids timer/lock, no Continue watching, no Kids profile.
   (`icon.png`, 512×512) — the Android version has the Android mark
   at the bottom instead of the Tizen mark; the two icons are built
   from the same violet lion C.
+
+## 0.3.14 — Ponytail cleanup: images recompressed + dead code removed (built 2026-12-14, versionCode 15)
+
+Bacem approved the Ponytail audit items 1+2+3+4 ("images + dead code").
+Behaviour identical — same screens, same features, Kids/themes/channel
+initials untouched. Only the file got smaller.
+
+### Images (575,315 → 238,743 bytes)
+
+- **Icon** `icon.png` 512×512 palette-quantized: 87,490 → 13,032 bytes.
+- **App logos** `img/app-logos/*.png` (10 files, still 256×256,
+  displayed at 150px) palette-quantized: 207,997 → 42,133 bytes total.
+  Before/after contact sheet checked at zoom — no visible banding on
+  the Morph TV / TizenTube gradients (`previews/images-0314-contact-sheet.png`).
+- **Kids theme photos** `img/theme-bg/*.jpg` 800×450 → 640×360, JPEG
+  q60: 242,352 → 162,596 bytes. They sit under a dark overlay; the
+  picker card is 318px wide.
+- **Stadium widget photo** 860×484 → 688×387, q60: 37,476 → 20,982 bytes.
+
+### Dead code removed
+
+- Bundled-photo remnants (empty since 0.3.12): `CEMBA_BG_PHOTOS` list,
+  the Photos grid loop + `photos:apply:` handler + `photos-grid` div,
+  the bundled lookup in `bgUrl()`, the `?bg=` preview preset, and the
+  dead strings (`bg_*`, `photos_bundled`, `photos_bundled_now`) in all
+  3 languages. The custom-photo path (choose from files + clear) is
+  unchanged, and a saved `{type:"bundled"}` choice from an older
+  version still falls back to the theme's colours / "No background
+  photo" — verified in the harness with that exact saved state.
+- Dead CSS: `.tile-ico`, `.tile-title`, `.tile-sub`,
+  `.cal-day.other-month` (unreferenced in JS/HTML).
+- Unused language keys `about_line2`, `cal_edit_pic`, `toast_no_hdmi`,
+  `toast_no_inputs` in all 3 languages; EN/FR/AR counts stay equal
+  (200 keys each). The other preview presets (`?kids=1`, `?screen=`,
+  `?lang=`, `?theme=`, `?hdmi=`, `?demo=`, `?tab=`) stay — the
+  screenshot harness needs them.
+- NOT done (not approved): data.js null-field strip, channel dedupe,
+  comment stripping.
+
+### Size
+
+- **`.wgt` 365,733 bytes (~0.35 MB), down from 709,495 bytes
+  (~0.68 MB) in 0.3.13 — saved 343,762 bytes (-48.5%).** At install
+  time the TV needs ~2–3x the file size free while unpacking, so
+  this build needs only ~0.7–1.1 MB free instead of ~1.4–2 MB.
+
+Verified in the headless harness (CDP keyboard-only, 25/25 checks,
+0 page errors: header 0.3.14, app logo tiles load, D-pad focus +
+Enter opens Live TV, Live TV 107 initials / 0 logo imgs, Kids entry
++ kids theme photo background, Themes 41 cards / 4 kids photos load
+at 640px, Photos choose+clear rows with no grid, legacy bundled
+choice falls back cleanly, FR/AR Photos text, no deleted path
+requested). Screenshots: `previews/home-0314.png`,
+`previews/photos-0314.png`, `previews/kids-home-0314.png`,
+`previews/images-0314-contact-sheet.png`.
+
+### What still needs on-TV proof
+
+- The install itself — whether ~0.35 MB fits where 0.68 MB was still
+  unconfirmed (0.3.13 install result was never reported). If this
+  still fails [116], the TV's free space is below ~0.7 MB and the
+  only remaining levers are deleting apps from the TV's Apps screen
+  or a Smart Hub reset.
+- Everything carried from 0.3.10–0.3.13 (Kids end to end, 3 web games
+  in the TV browser, Home-tab fix on the real remote, TizenTube app ID).
 
 ## 0.3.13 — Ultra-slim build: channel logos removed, initials only (built 2026-11-30, versionCode 14)
 

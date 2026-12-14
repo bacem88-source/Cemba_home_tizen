@@ -5558,16 +5558,6 @@ var CEMBA_TIZEN_APPS = [
  { name: "Stremio", id: null, alt: null, init: "St", color: "#685CEE", verified: false, runtimeOnly: true, logo: "img/app-logos/stremio.png" }
 ];
 
-/* Bundled Home background photos (0.3, Photos picker). REMOVED in
- * 0.3.12 (slim build): the 6 files (img/bg-*.jpg) were deleted from
- * the tree to fit the TV's storage — the Photos picker is now
- * "choose a photo from files" (custom, best effort on the TV) +
- * clear only. The empty list is kept on purpose so bgUrl(),
- * renderPhotos() and the ?bg= preview preset keep working as
- * no-ops instead of throwing on an undefined variable; a saved
- * bundled choice from an older version simply finds no match and
- * falls back to the theme's colours. */
-var CEMBA_BG_PHOTOS = [];
 
 /* Addable Samsung TV apps (0.3.4, Settings → Apps → Add an app).
  * IDs from the published homebridge-samsung-tizen applications list

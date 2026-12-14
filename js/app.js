@@ -1,4 +1,4 @@
-/* Cemba Home — Tizen prototype 0.3.13 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home; 0.3.9: Plex/Stremio/Tubi tiles, TizenTube-old matching fix; 0.3.10: Kids profile (PIN, timer + bedtime, calendar, 3 web games), Home-tab fix (OK always lands on Home), brand prefix matching (TizenTube-old v2.5.0, Morph Launcher) + auto-add/migration gated on a real tile; 0.3.11: Kids stays, theme + channel logos shrunk; 0.3.12: slim build — 22 theme photos + 6 bundled bg photos removed (only the 4 kids theme photos kept), photo-less themes fall back to their gradient; 0.3.13: ultra-slim build — all 125 channel logos removed, channels show coloured initials only (the TV needs ~2-3x the file size free at install time, so the file had to shrink to ~0.68 MB)):
+/* Cemba Home — Tizen prototype 0.3.14 (0.3.6: home ends at apps, real app logos, HDMI sleep fix, player hides top bar; 0.3.7: opaque app tiles, loose brand matching, long-press organise, corner weather, Matches + Top movies widgets; 0.3.8: update screen, Clock widget removed, apps chooser — only chosen apps on Home; 0.3.9: Plex/Stremio/Tubi tiles, TizenTube-old matching fix; 0.3.10: Kids profile (PIN, timer + bedtime, calendar, 3 web games), Home-tab fix (OK always lands on Home), brand prefix matching (TizenTube-old v2.5.0, Morph Launcher) + auto-add/migration gated on a real tile; 0.3.11: Kids stays, theme + channel logos shrunk; 0.3.12: slim build — 22 theme photos + 6 bundled bg photos removed (only the 4 kids theme photos kept), photo-less themes fall back to their gradient; 0.3.13: ultra-slim build — all 125 channel logos removed, channels show coloured initials only (the TV needs ~2-3x the file size free at install time, so the file had to shrink to ~0.68 MB); 0.3.14: Ponytail cleanup — images recompressed (palette icon/logos, smaller kids/stadium photos) + dead bundled-photo code removed, behaviour identical):
  * package CembaHM001 / id CembaHM001.CembaHome — the reverse-DNS ID was
  * invalid for .wgt; the minimal test .wgt with the same package installed
  * on the UN43NU6900. See config.xml.)
@@ -741,8 +741,8 @@
    * happens. The newest version found is remembered in localStorage
    * ("cemba_update_known") so the banner survives a restart until
    * a check says the app is up to date again. */
-  var APP_VERSION_CODE = 14; /* 0.3.12 was 13, 0.3.13 is 14 — bump on every release */
-  var APP_VERSION_NAME = "0.3.13";
+  var APP_VERSION_CODE = 15; /* 0.3.13 was 14, 0.3.14 is 15 — bump on every release */
+  var APP_VERSION_NAME = "0.3.14";
   var UPDATE_URL = "https://raw.githubusercontent.com/bacem88-source/Cemba_home_tizen/main/version.json";
   var UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
   function maybeCheckForUpdates() {
@@ -865,10 +865,9 @@
   /* ---------- Home background photo (Photos picker, 0.3) ----------
    * Choice is saved as JSON under localStorage key "cemba_bg":
    *   { type: "bundled", id: "sunset" }  — LEGACY only: the bundled
-   *     photos were removed in 0.3.12 (slim build), so a saved
-   *     bundled choice from an older version finds no match in the
-   *     (now empty) CEMBA_BG_PHOTOS list and falls back to the
-   *     theme's colours instead of a broken image.
+   *     photos were removed in 0.3.12 (slim build) and their code in
+   *     0.3.14, so a saved bundled choice from an older version is
+   *     ignored and falls back to the theme's colours.
    *   { type: "custom" }                 — the photo itself is the
    *     data URL under "cemba_bg_data" (downscaled to 1280 wide,
    *     JPEG ~0.75, so it fits in localStorage).
@@ -881,8 +880,7 @@
     var b = bgChoice();
     if (!b) return null;
     if (b.type === "custom") { try { return localStorage.getItem("cemba_bg_data"); } catch (e) { return null; } }
-    var i; for (i = 0; i < CEMBA_BG_PHOTOS.length; i++) if (CEMBA_BG_PHOTOS[i].id === b.id) return CEMBA_BG_PHOTOS[i].file;
-    return null;
+    return null; /* legacy bundled choice: no photo, theme colours */
   }
   function themePhotoUrl() {
     /* Android setBaseWallpaper: a theme with its own picture shows that
@@ -1600,32 +1598,11 @@
     rows.appendChild(settingsRow(t("photos_clear"), t("photos_clear_sub"), "photos:clear", 1));
     var cur = bgChoice();
     if (read("bg_mode", "theme") !== "photo" && themePhotoUrl()) $("photos-current").textContent = t("photos_theme_now");
-    else $("photos-current").textContent = cur
-      ? (cur.type === "custom" ? t("photos_custom_now") : (bgUrl() ? t("photos_bundled_now", { name: t("bg_" + cur.id) }) : t("photos_none")))
-      : t("photos_none");
-    var grid = $("photos-grid"), i, ph, card, img;
-    grid.innerHTML = "";
-    /* 0.3.12 slim build: no bundled photos left, so the grid stays
-     * hidden instead of an empty row — the picker is choose-from-files
-     * + clear only. A saved bundled choice from an older version is
-     * treated as "no photo" above (bgUrl() finds no match). */
-    grid.style.display = CEMBA_BG_PHOTOS.length ? "" : "none";
-    for (i = 0; i < CEMBA_BG_PHOTOS.length; i++) {
-      ph = CEMBA_BG_PHOTOS[i];
-      card = el("div", "photo-card focusable");
-      /* Grid rows start at 2: the two settings rows above use data-row
-       * 0 and 1, and the D-pad engine moves by data-row — sharing
-       * row numbers would make Down from the rows unable to reach
-       * the grid (caught by the D-pad test). */
-      card.setAttribute("data-row", String(2 + Math.floor(i / 3))); card.setAttribute("data-col", String(i % 3));
-      card.setAttribute("data-action", "photos:apply:" + ph.id);
-      img = document.createElement("img"); img.className = "photo-thumb"; img.src = ph.file; img.alt = "";
-      card.appendChild(img);
-      card.appendChild(el("div", "photo-name", t("bg_" + ph.id)));
-      if (cur && cur.type === "bundled" && cur.id === ph.id) card.appendChild(el("div", "theme-now", t("photos_now")));
-      card.addEventListener("click", function () { runAction(this.getAttribute("data-action"), this); });
-      grid.appendChild(card);
-    }
+    else $("photos-current").textContent = (cur && cur.type === "custom") ? t("photos_custom_now") : t("photos_none");
+    /* 0.3.12 slim build removed the bundled photos; 0.3.14 removed
+     * their dead grid code too — the picker is choose-from-files +
+     * clear only. A saved bundled choice from an older version is
+     * treated as "no photo" above. */
   }
   function renderReadme() {
     /* Read Me screen (Settings → Read Me): what the app is and how to
@@ -1834,14 +1811,6 @@
       var crow = document.querySelectorAll("#photos-rows .row");
       if (crow[1]) setFocus(crow[1]);
       toast(t("photos_cleared")); return;
-    }
-    if (action.indexOf("photos:apply:") === 0) {
-      saveBg({ type: "bundled", id: action.split(":")[2] }); renderPhotos();
-      /* renderPhotos rebuilds the grid — put focus back on the card
-       * just applied, like the managers do after a re-render. */
-      var cards = document.querySelectorAll(".photo-card"), ci;
-      for (ci = 0; ci < cards.length; ci++) if (cards[ci].getAttribute("data-action") === action) { setFocus(cards[ci]); break; }
-      toast(t("photos_applied")); return;
     }
     if (action.indexOf("mgrw:") === 0) {
       /* Actions are mgrw:move:<dir>:<key> but mgrw:toggle:<key> and
@@ -3090,7 +3059,6 @@
     }
     buildTabBar();
     applyLang();
-    if (params.bg) { var bi; for (bi = 0; bi < CEMBA_BG_PHOTOS.length; bi++) if (CEMBA_BG_PHOTOS[bi].id === params.bg) saveBg({ type: "bundled", id: params.bg }); } /* preview preset only: ?bg=sunset etc. — dead since 0.3.12 (bundled photos removed); the loop over the empty list is a no-op */
     applyBackground();
     var pf = $("photo-file");
     if (pf) pf.addEventListener("change", function () { onPhotoFile(this.files && this.files[0]); this.value = ""; });
